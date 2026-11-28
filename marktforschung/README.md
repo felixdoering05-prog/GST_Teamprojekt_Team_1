@@ -1,5 +1,17 @@
 # Marktforschung – KI trifft Gebäude
 
+## 28.11.2026, abends – BIMData und ioFM-Preispräzisierung
+
+Quellen geprüft am 28.11.2026 (öffentlich abrufbare Anbieterangaben, keine eigenen Tests; keine heutige Markteinführung oder Preisänderung nachgewiesen).
+
+- [BIMData Plattform](https://bimdata.io/en/bimdata-platform/) und [deutsche Tarife](https://bimdata.io/de/tarife-bimdata-io/): neu im geprüften Vergleich; BIM-Teams und Softwareintegratoren. Browserviewer für IFC/DWG/PDF/Punktwolken, BCF-Kommentare, Revit-Plugin zur IFC-Aktualisierung, IFC-Editor im Professional-Tarif. Kostenloser Einstieg, Professional 45 EUR/Monat bzw. 540 EUR/Jahr, API ab 5.500 EUR/Jahr; [englische Preisseite](https://bimdata.io/en/pricing-bimdata/) nennt auch ein separates Viewer-Angebot ab 5.500 EUR/Jahr, jeweils netto. On-premise auf Anfrage. Abweichende Free-Speicherangaben (DE 300 MB, EN 500 MB) vor Vertrag klären. Live-GA, Energieoptimierung und Sprachassistent nicht bestätigt.
+- [ioFM](https://iofm.ch/): bereits erfasster Anbieter, jetzt konkreter Preisanker für Bestandsgebäude/FM: Modellierung ab 4,50 EUR je Raum, App S 199 EUR/Monat (ein Gebäude, bis 10.000 m², zehn Nutzer), M 399 EUR/Monat, L 1.499 EUR/Monat. S rechnerisch 2.388 EUR/Jahr plus Modellierung; Steuerstatus und Zusatzleistungen nicht bestätigt.
+
+**Nala-Abgleich:** README auf main direkt gelesen (Dokumentationsstand 26.11.); PRs [#295](../../pull/295), [#299](../../pull/299), [#300](../../pull/300) direkt als gemergt bestätigt: Raumkarte mit Messwertquelle/Zeitpunkt, QR, Fotomeldung und KI-Raumkontext; mobile Home-Assistant-Live-Energie; Fälligkeiten und Rollen. Reproduzierbare Revit-Server-Anbindung und echter freigegebener D21-Datenpunkt laut README offen. Keine eigenen Geräte-/Produktionstests.
+
+**Chance:** IFC-Raum, Messwert, Rechte und KI in einem kleinen Betreiberpilot verbinden. **Risiko:** Revit-IFC-Aktualisierung und preiswerte BIM-Kollaboration sind bereits verfügbar; ioFM bietet transparente Einstiegskosten. Kein belegter USP oder Kostenvorteil. Vergleichstest: Modellaktualisierung mit stabiler GlobalId, Raum-Sensor-Zuordnung, Export und jährliche Vollkosten einschließlich Hosting/KI/Integration.
+
+
 ## 28.11.2026, morgens – Know My Building, Metrikus und Spacewell
 
 Quellenabruf 28.11.2026; neu im geprüften Vergleich, keine heutige Markteinführung oder Preisänderung belegt. Anbieterangaben, keine eigenen Produkttests.
