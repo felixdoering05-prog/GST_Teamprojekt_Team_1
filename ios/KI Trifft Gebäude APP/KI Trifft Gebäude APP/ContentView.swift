@@ -784,7 +784,14 @@ struct AccountHomeView: View {
                 } message: { Text("Bereits auf dem Server gespeicherte Gebäude und Dateien bleiben erhalten. Nur der lokale Zwischenstand und noch nicht hochgeladene Dateikopien werden entfernt.") }
             }.tabItem { Label("Gebäude", systemImage: "building.2") }.tag(0)
             NalaTabView(model: model).tabItem { Label("Nala", systemImage: "sparkles") }.tag(5)
-            NavigationStack { TeamInboxView(account:model,social:social) }.tabItem { Label("Team",systemImage:"person.2") }.badge(social.unread).tag(1)
+            NavigationStack {
+                TeamInboxView(account: model, social: social) { buildingID in
+                    await model.loadBuildings()
+                    guard model.buildings.contains(where: { $0.id == buildingID }) else { return }
+                    await scope.load(account: model)
+                    await scope.reveal(buildingID, account: model)
+                }
+            }.tabItem { Label("Team",systemImage:"person.2") }.badge(social.unread).tag(1)
             ProfileView(embedded: true).tabItem { Label("Profil", systemImage: "person.crop.circle") }.tag(2)
         }
         .tint(scope.brandTint)
