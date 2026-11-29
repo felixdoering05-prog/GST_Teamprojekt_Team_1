@@ -1,5 +1,17 @@
 # Marktforschung – KI trifft Gebäude
 
+## 29.11.2026, abends – Wärmemanagement und API-Abhängigkeit
+
+Quellenabruf 29.11.2026; neu im geprüften Recherchebranch, keine heutige Markteinführung oder Preisänderung belegt.
+
+- [vilisto](https://www.vilisto.de/) – Nichtwohngebäude, Kommunen, Hochschulen; selbstlernende Thermostate, zentrale Portfolioverwaltung und adaptiver hydraulischer Abgleich. Kein öffentlicher Listenpreis in der geprüften Quelle. Integrationspartner und funktionaler Teilwettbewerber, nicht als vollständiger BIM-Zwilling belegt. Hersteller-Einsparversprechen nicht als eigener Nachweis übernommen.
+- [tado°](https://www.tado.com/de/products/smart-thermostats) – Haushalte und kleine Büros; Raumregelung, Sprachassistenten-Integration, kostenlose Basis-App mit Hardware, AI Assist 3,99 EUR/Monat oder 29,99 EUR/Jahr. [Shop](https://shop.tado.com/products/smart-thermostat): zusätzliches verkabeltes Thermostat 149,99 EUR inkl. MwSt., kein Komplettsystempreis. [Ankündigung vom 22.04.2026](https://www.tado.com/de/press/tado-enables-customers-to-manage-multiple-homes-or-offices-under-one-account): bis fünf Einheiten pro Konto angekündigt, tatsächlicher Rollout nicht geprüft. [API-Hinweis vom 27.01.2026](https://support.tado.com/de/articles/12165739-begrenzte-nutzung-der-rest-api): 100 REST-Anfragen/Tag ohne Abo, 20.000 mit Auto-/AI Assist; REST offiziell nicht unterstützt, lokale Alternativen HomeKit/Matter. 15-Minuten-Polling ergibt 96 Abrufe/Tag vor weiteren Aufrufen. IFC/Revit bei beiden nicht bestätigt.
+
+**Nala-Abgleich:** [vilisto-Anbindung auf main](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/blob/main/docs/vilisto-anbindung.md), Blob 594f4e8901c82b7119332c40db9a55645f7fbca4, direkt gelesen: erster echter Abruf am 29.11. laut Teamdokumentation mit 171 Thermostaten und Temperaturwerten; nicht selbst wiederholt. Nur lesend, Standardintervall 15 Minuten, Raumzuordnung manuell bzw. bei eindeutigen Namen, keine Sollwertsteuerung. Messzeitsemantik, Einheit, D21-Zugehörigkeit aller Geräte offen. Telemetrie und Grenzwertautomationen auf 100 Sensoren begrenzt; iPhone-3D-Viewer auf 50 Räume mit Werten. Kein Nachweis vollständiger Campusabdeckung oder Heizenergieeinsparung.
+
+**Chance:** Herstellerübergreifende IFC-Raumzuordnung und nachvollziehbare Messwert-Herkunft als Integrationsleistung. **Risiko:** API-Limits, Zeitstempelqualität, Skalierung und Abhängigkeit von Herstellern. Pilot: 171 Geräte inventarisieren, Raumzuordnung und Aktualität prüfen, Anzeigegrenzen testen, keine Regelungs- oder Einsparversprechen ohne Messnachweis. Kein belegter exklusiver USP.
+
+
 ## 28.11.2026, abends – BIMData und ioFM-Preispräzisierung
 
 Quellen geprüft am 28.11.2026 (öffentlich abrufbare Anbieterangaben, keine eigenen Tests; keine heutige Markteinführung oder Preisänderung nachgewiesen).
