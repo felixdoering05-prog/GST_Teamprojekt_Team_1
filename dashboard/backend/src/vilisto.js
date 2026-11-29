@@ -5,9 +5,9 @@
 // Die Endpunkte zum Ändern von Thermostaten sind hier absichtlich nicht vorhanden.
 //
 // Die API liefert weder Messzeitpunkt noch Raum. Deshalb:
-// - Der erste Wert (auch nach einer Abruflücke) ist nur ein Vergleichswert, sein Alter ist unbekannt.
-// - Gespeichert wird erst eine Wertänderung zwischen zwei nahen Abrufen, mit dem Abrufzeitpunkt.
-//   So gibt es keine Duplikate, und ein ausgefallenes Thermostat wirkt nicht aktuell.
+// - Gespeichert werden der erste Wert und danach nur Änderungen, jeweils mit dem Abrufzeitpunkt.
+//   So gibt es keine Duplikate, und ein ausgefallenes Thermostat wirkt nicht dauerhaft aktuell.
+// - Der erste Wert und Änderungen nach einer Abruflücke können älter sein; das steht am Messwert.
 // - Räume werden nie geraten: Neue Sensoren bleiben ohne Raum, bis sie jemand zuordnet.
 const { readFile } = require('node:fs/promises');
 const { campusBuildingID } = require('./campus');
@@ -24,6 +24,7 @@ const MAX_PAUSE_MS = 60 * 60000;
 const WINDOW_HOURS = 48;
 const WINDOW_ROWS = 6000;
 const NOTE = 'Vilisto: Zeitpunkt des Abrufs. Die API liefert keinen Messzeitpunkt.';
+const NOTE_UNCERTAIN = 'Vilisto: Zeitpunkt des Abrufs. Erster Wert oder Wert nach einer Abruflücke; er kann älter sein. Die API liefert keinen dokumentierten Messzeitpunkt.';
 const KNOWN = {
   '': ['id', 'customer_id', 'customerId', 'lastUpdates', 'configuration'],
   lastUpdates: ['temperature', 'setTemp'],
@@ -267,7 +268,7 @@ async function ensureSensor(c, api, config, id, known) {
 /** Speichert einen Abruf in einer Transaktion: ganz oder gar nicht. */
 async function storeReadings(db, config, list, now) {
   const { devices, skipped, extraFields } = parseThermostats(list, config.customerID);
-  const summary = { thermostats: devices.size, stored: 0, unchanged: 0, baseline: 0, without_value: 0, skipped, display_blocked: 0, extra_fields: extraFields };
+  const summary = { thermostats: devices.size, stored: 0, uncertain: 0, unchanged: 0, without_value: 0, skipped, display_blocked: 0, extra_fields: extraFields };
   const at = new Date(now).toISOString();
   const c = await db.connect();
   try {
@@ -282,6 +283,8 @@ async function storeReadings(db, config, list, now) {
     const known = new Map((await c.query('SELECT * FROM app_vilisto_devices WHERE building_id=$1 AND customer_id=$2',
       [config.buildingID, config.customerID])).rows.map(row => [Number(row.thermostat_id), row]));
 
+    const archived = new Set((await c.query('SELECT DISTINCT thermostat_id FROM app_vilisto_samples WHERE building_id=$1 AND customer_id=$2',
+      [config.buildingID, config.customerID])).rows.map(row => Number(row.thermostat_id)));
     const before = (await c.query('SELECT summary FROM app_vilisto_state WHERE building_id=$1', [config.buildingID])).rows[0];
     const probe = probeTimes(list, devices, known, before?.summary?.time_probe, now);
     summary.time_probe = probe.result;
@@ -299,15 +302,17 @@ async function storeReadings(db, config, list, now) {
       }
       const seen = old?.last_seen_at ? Date.parse(old.last_seen_at) : NaN;
       const continuous = old && old.last_value !== null && now > seen && now - seen <= config.intervalMs * 2.5;
-      if (!continuous) summary.baseline++;
-      else if (Number(old.last_value) === value) summary.unchanged++;
+      // Auch ein früher nur gemerkter Vergleichswert wird nachgeholt, solange noch nichts gespeichert ist.
+      if (archived.has(id) && old && old.last_value !== null && Number(old.last_value) === value) summary.unchanged++;
       else {
+        const uncertain = !archived.has(id) || !continuous;
+        if (uncertain) summary.uncertain++;
         let twinID = null;
         try {
           twinID = (await api.Measurement.create({
             building_id: String(config.buildingID), sensor_id: sensor.id, sensor_code: sensor.sensor_code,
             ...(sensor.room_id ? { room_id: sensor.room_id } : {}),
-            metric: 'temperature', value, unit: '°C', measured_at: at, source: 'real', quality: 'ok', note: NOTE,
+            metric: 'temperature', value, unit: '°C', measured_at: at, source: 'real', quality: 'ok', note: uncertain ? NOTE_UNCERTAIN : NOTE,
           })).id;
         } catch (error) {
           // Kontolimit erreicht oder Sensor von Hand umgestellt (z. B. andere Messgröße):
