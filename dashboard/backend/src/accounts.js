@@ -26,6 +26,7 @@ const {campusRouter}=require('./campus');
 const {initDevices,devicesRouter}=require('./devices');
 const {initTelemetry,telemetryRouter}=require('./telemetry');
 const {initHAImport,haImportRouter,bridgeRouter}=require('./ha-import');
+const {initVilisto}=require('./vilisto');
 const {initVoice,voiceRouter}=require('./voice');
 const {initAIPreferences,aiPreferencesRouter}=require('./ai-preferences');
 const {initLiveVoice,liveVoiceRouter}=require('./live-voice');
@@ -99,7 +100,7 @@ async function initAccounts(db) {
  await initMaintenance(db);
  await initAutomations(db);
  await initBuildingWeather(db);
- await initTelemetry(db);await initSensorDevices(db);await initSensorPlacement(db);await initHAImport(db);
+ await initTelemetry(db);await initSensorDevices(db);await initSensorPlacement(db);await initHAImport(db);await initVilisto(db);
  await initEnergyMonitor(db);
  await initVoice(db);
  await initAIPreferences(db);

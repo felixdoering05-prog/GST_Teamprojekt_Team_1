@@ -138,16 +138,17 @@ function sensorDevicesRouter(db,requireAccount){
   }
   // Zusätzlich Sensoren, die einem Raum mit IFC-GlobalId dieses Modells zugeordnet sind (z. B. Schlafzimmer über „Sensor einem Raum zuordnen“).
   const coveredSpaces=new Set(rooms.map(r=>r.space_id));
-  const ifcRooms=(await db.query("SELECT id,data FROM app_twin_records WHERE user_id=$1 AND entity='Room' AND data->>'building_id'=$2 AND coalesce(data->>'source','')<>'demo' AND coalesce(data->>'ifc_global_id','')~'^[0-9A-Za-z_$]{22}$' ORDER BY created_at,id LIMIT 200",[building.user_id,String(building.id)])).rows;
+  const ifcRooms=(await db.query("SELECT id,data FROM app_twin_records r WHERE user_id=$1 AND entity='Room' AND data->>'building_id'=$2 AND coalesce(data->>'source','')<>'demo' AND coalesce(data->>'ifc_global_id','')~'^[0-9A-Za-z_$]{22}$' AND EXISTS (SELECT 1 FROM app_twin_records s WHERE s.user_id=r.user_id AND s.entity='Sensor' AND s.data->>'room_id'=r.id) ORDER BY created_at,id LIMIT 500",[building.user_id,String(building.id)])).rows;
   if(ifcRooms.length){
    // Sensoren widerrufener Geräte nicht mehr anzeigen.
    const revoked=new Set((await db.query('SELECT sensors FROM app_sensor_devices WHERE building_id=$1 AND revoked=true',[building.id])).rows.flatMap(d=>Object.values(d.sensors||{})));
+   const vilisto=new Set((await db.query('SELECT sensor_id FROM app_vilisto_devices WHERE building_id=$1',[building.id])).rows.map(v=>v.sensor_id));
    const content=Buffer.from((await db.query('SELECT content FROM app_documents WHERE id=$1',[doc.id])).rows[0]?.content||[]).toString('latin1');
    for(const room of ifcRooms){
     const gid=room.data.ifc_global_id,at=content.indexOf("'"+gid+"'");if(at<0)continue;
     const m=/#(\d+)\s*=\s*IFCSPACE\s*\(\s*'([0-9A-Za-z_$]{22})'/i.exec(content.slice(Math.max(0,at-40),at+gid.length+2));
     if(!m||m[2]!==gid)continue;const spaceID=Number(m[1]);
-    if(!coveredSpaces.has(spaceID)&&coveredSpaces.size>=50)continue;
+    if(!coveredSpaces.has(spaceID)&&coveredSpaces.size>=500)continue;
     const sensors=(await db.query("SELECT id,data FROM app_twin_records WHERE user_id=$1 AND entity='Sensor' AND data->>'room_id'=$2 AND coalesce(data->>'status','aktiv')='aktiv' AND coalesce(data->>'building_id',$3)=$3 ORDER BY created_at,id LIMIT 10",[building.user_id,room.id,String(building.id)])).rows;
     const sensorValues=[];
     for(const sensor of sensors){
@@ -155,13 +156,14 @@ function sensorDevicesRouter(db,requireAccount){
      // Ohne Gebäudefilter: Sensoren, die erst nachträglich einem Gebäude zugeordnet wurden, haben ältere Werte ohne building_id.
      const v=(await db.query("SELECT data FROM app_twin_records WHERE user_id=$1 AND entity='Measurement' AND data->>'sensor_id'=$2 ORDER BY created_at DESC,id DESC LIMIT 1",[building.user_id,sensor.id])).rows[0]?.data;
      if(!v||typeof v.value!=='number'||!Number.isFinite(v.value)||!Date.parse(v.measured_at))continue;
-     const value={metric,label:METRIC_META[metric].label,value:v.value,unit:METRIC_META[metric].unit,measured_at:new Date(v.measured_at).toISOString(),source:v.source==='real'?'real':'demo',sensor_id:sensor.id,sensor_name:String(sensor.data.name||sensor.data.sensor_code||METRIC_META[metric].label).slice(0,100)};
+     const value={metric,label:METRIC_META[metric].label,value:v.value,unit:METRIC_META[metric].unit,measured_at:new Date(v.measured_at).toISOString(),source:v.source==='real'?'real':'demo',sensor_id:sensor.id,sensor_name:String(sensor.data.name||sensor.data.sensor_code||METRIC_META[metric].label).slice(0,100),...(vilisto.has(sensor.id)?{provider:'vilisto'}:{})};
      sensorValues.push(value);
     }
     const values=sensorValues;if(!values.length)continue;
     const newest=values.reduce((t,v)=>v.measured_at>t?v.measured_at:t,'');
     coveredSpaces.add(spaceID);
-    rooms.push({space_id:spaceID,room:String(room.data.name||room.data.room_code||'Raum').slice(0,100),room_id:room.id,source:values.every(v=>v.source==='real')?'real':'demo',hardware:null,values:values,updated_at:newest,stale:Date.now()-Date.parse(newest)>180000});
+    // device_id und hardware immer als Text: Die iPhone-App verwirft sonst die gesamte Antwort.
+    rooms.push({space_id:spaceID,room:String(room.data.name||room.data.room_code||'Raum').slice(0,100),room_id:room.id,source:values.every(v=>v.source==='real')?'real':'demo',device_id:'',hardware:'sensor',values:values,updated_at:newest,stale:Date.now()-Date.parse(newest)>180000});
    }
   }
   // Home-Assistant-Sensoren über die Raumzuordnung (IFC-GlobalId oder gleicher Raumname).
@@ -169,12 +171,12 @@ function sensorDevicesRouter(db,requireAccount){
   if(haRooms.length){
    const find=spaceFinder((await db.query('SELECT content FROM app_documents WHERE id=$1',[doc.id])).rows[0]?.content);
    for(const r of haRooms){
-    const spaceID=find(r);if(!spaceID||!coveredSpaces.has(spaceID)&&coveredSpaces.size>=50)continue;
+    const spaceID=find(r);if(!spaceID||!coveredSpaces.has(spaceID)&&coveredSpaces.size>=500)continue;
     const values=r.values.filter(v=>METRIC_META[v.metric]&&Number.isFinite(v.value)).map(v=>({metric:v.metric,label:METRIC_META[v.metric].label,value:v.value,unit:METRIC_META[v.metric].unit,measured_at:v.measured_at}));
     if(!values.length)continue;
     const newest=values.reduce((t,v)=>v.measured_at>t?v.measured_at:t,'');
     coveredSpaces.add(spaceID);
-    rooms.push({space_id:spaceID,room:r.room.slice(0,100),room_id:r.room_id,source:'real',hardware:'home-assistant',values,updated_at:newest,stale:Date.now()-Date.parse(newest)>3600000});
+    rooms.push({space_id:spaceID,room:r.room.slice(0,100),room_id:r.room_id,source:'real',device_id:'',hardware:'home-assistant',values,updated_at:newest,stale:Date.now()-Date.parse(newest)>3600000});
    }
   }
   // Gespeicherte Namen aller Räume dieses Modells, damit auch Popups ohne Sensor den geänderten Namen zeigen.

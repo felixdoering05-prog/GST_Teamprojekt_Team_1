@@ -16,6 +16,7 @@ export function RoomReading({ reading }) {
   const status = readingStatus(reading);
   if (status === 'missing') return <span>Kein Messwert hinterlegt</span>;
   const source = reading.provider === 'home-assistant' ? 'Home Assistant'
+    : reading.provider === 'vilisto' ? 'Vilisto'
     : reading.source === 'real' ? 'Sensormessung' : reading.source === 'demo' ? 'Simulierter Messwert' : 'Quelle nicht hinterlegt';
   return <span className="break-words">
     <strong>{displayValue.format(reading.value)}{reading.unit ? ' ' + reading.unit : ''}</strong>
