@@ -1,4 +1,5 @@
 const {mergeRoomReadings}=require('./room-readings');
+const {spaceTwins,mirrorRoomRows}=require('./space-twins');
 const express=require('express');
 const {randomBytes,randomUUID,createHash}=require('node:crypto');
 const {accessibleBuilding}=require('./collaboration');
@@ -179,6 +180,12 @@ function sensorDevicesRouter(db,requireAccount){
     rooms.push({space_id:spaceID,room:r.room.slice(0,100),room_id:r.room_id,source:'real',device_id:'',hardware:'home-assistant',values,updated_at:newest,stale:Date.now()-Date.parse(newest)>3600000});
    }
   }
+  // Doppelt exportierte, deckungsgleiche Räume zeigen dieselben Werte, egal welcher angeklickt wird.
+  let shown=rooms;
+  if(rooms.length){
+   const model=(await db.query('SELECT content FROM app_documents WHERE id=$1',[doc.id])).rows[0]?.content;
+   if(model)shown=mirrorRoomRows(rooms,spaceTwins(doc.id,model));
+  }
   // Gespeicherte Namen aller Räume dieses Modells, damit auch Popups ohne Sensor den geänderten Namen zeigen.
   const room_names=[];
   const named=(await db.query("SELECT id,data->>'name' AS name,data->>'ifc_global_id' AS gid FROM app_twin_records WHERE user_id=$1 AND entity='Room' AND data->>'building_id'=$2 AND coalesce(data->>'source','')<>'demo' AND coalesce(data->>'ifc_global_id','')~'^[0-9A-Za-z_$]{22}$' AND coalesce(data->>'name','')<>'' ORDER BY created_at,id LIMIT 500",[building.user_id,String(building.id)])).rows;
@@ -188,7 +195,7 @@ function sensorDevicesRouter(db,requireAccount){
    const seen=new Set();
    for(const r of named){const space=spaces.get(r.gid);if(!space||seen.has(space))continue;seen.add(space);room_names.push({space_id:space,room:r.name.slice(0,100),room_id:r.id});}
   }
-  res.json({document_id:doc.id,generated_at:new Date().toISOString(),rooms:mergeRoomReadings(rooms),room_names});
+  res.json({document_id:doc.id,generated_at:new Date().toISOString(),rooms:mergeRoomReadings(shown),room_names});
  }));
  r.delete('/sensor-devices/:device',requireAccount,wrap(async(req,res)=>{if(!can(req.buildingAccess,'sensors','edit'))return res.status(404).json({error:'Gerät nicht gefunden.'});await db.query('UPDATE app_sensor_devices SET revoked=true WHERE id=$1 AND building_id=$2',[req.params.device,req.buildingAccess.building_id]);res.json({ok:true});}));
  r.post('/sensor-input',wrap(async(req,res)=>{

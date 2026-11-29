@@ -130,11 +130,11 @@ test('after an outage nothing is deleted and a changed value is marked as possib
 test('invalid, foreign and duplicate thermostats are skipped; missing values are never stored', async () => {
   const parsed = parseThermostats([thermostat(1, 20), thermostat(1, 30), thermostat(2, 99), thermostat(3, null), thermostat(4, '21'),
     { ...thermostat(5, 20), customerId: 7 }, { ...thermostat(6, 20), customerId: undefined, customer_id: CUSTOMER }, { id: 'x' }, null,
-    thermostat(7, 20, { roomName: 'privat', lastUpdates: { temperature: 20, measuredAt: 1 } })], CUSTOMER);
+    thermostat(7, 20, { roomName: 'privat', operation: { humidity: 'geheim', 'nicht erlaubt': 1 }, lastUpdates: { temperature: 20, measuredAt: 1 } })], CUSTOMER);
   assert.deepEqual([...parsed.devices], [[1, 20], [2, null], [3, null], [4, null], [6, 20], [7, 20]]);
   assert.equal(parsed.skipped, 4);
-  assert.deepEqual(parsed.extraFields, ['lastUpdates.measuredAt', 'roomName']);
-  assert.equal(JSON.stringify(parsed.extraFields).includes('privat'), false);
+  assert.deepEqual(parsed.extraFields, ['lastUpdates.measuredAt', 'operation', 'operation.humidity', 'roomName']);
+  assert.equal(/privat|geheim|erlaubt/.test(JSON.stringify(parsed.extraFields)), false);
   const client = createClient(fetchMock);
   await sync(client, 0);
   for (const minutes of [15, 30, 45]) { values = [[1001, null]]; assert.equal((await sync(client, minutes)).summary.without_value, 1); }
@@ -284,4 +284,20 @@ test('values fetched before this fix are stored at the next fetch even when unch
   assert.ok((await measurements()).every(m => /kann älter sein/.test(m.note)));
   assert.equal((await sync(client, 30)).summary.unchanged, 2);
   assert.equal((await measurements()).length, 2);
+});
+
+test('both coincident copies of a room show the same value, a different room with the same number does not', async () => {
+  const { model } = require('./fixtures/duplicate-rooms');
+  const { content, spaces: [first, copy, store] } = model([
+    { number: '205', guid: 'b'.repeat(22) }, { number: '205', guid: 'c'.repeat(22) }, { number: '205', guid: 'd'.repeat(22), at: [20, 0, 0] },
+  ]);
+  const doc = (await db.query("INSERT INTO app_documents(building_id,name,mime_type,size,content) VALUES($1,'Doppelt.ifc','application/x-step',$2,$3) RETURNING id", [building.id, content.length, content])).rows[0].id;
+  const client = createClient(fetchMock), start = Date.now() - 20 * MINUTE;
+  values = [[1001, 21.5]];
+  await syncVilisto(db, client, { env, now: start });
+  const sensor = (await sensors())[0];
+  assert.equal((await request(`/documents/${doc}/sensor-placement/${sensor.id}`, 'PUT', { space_id: first })).status, 200);
+  const rooms = (await request(`/documents/${doc}/sensor-overlay`)).data.rooms;
+  assert.deepEqual(rooms.map(r => [r.space_id, r.values[0].value, r.readings.length]), [[first, 21.5, 1], [copy, 21.5, 1]]);
+  assert.equal(rooms.some(r => r.space_id === store), false);
 });

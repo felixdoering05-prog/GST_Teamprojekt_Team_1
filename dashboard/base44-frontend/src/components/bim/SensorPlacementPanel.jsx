@@ -45,8 +45,11 @@ export default function SensorPlacementPanel({ documentID, onPlaced }) {
     {linked.length > 0 && <p role="status" className="text-xs text-muted-foreground">
       {linked.length === 1 ? `Sensor „${linked[0].name}“ wurde automatisch dem Raum „${linked[0].space}“ zugeordnet.` : `${linked.length} Sensoren wurden automatisch ihren Räumen zugeordnet.`}
     </p>}
-    {open.length > 0 && <>
-      <div className="flex items-center gap-2 font-medium text-foreground"><Radio className="h-4 w-4" aria-hidden="true" />Neue Sensoren zuordnen</div>
+    {open.length > 0 && <details>
+      {/* Eingeklappt, damit viele offene Sensoren das Modell nicht nach unten schieben. Der Server meldet höchstens 50. */}
+      <summary className="min-h-9 cursor-pointer py-2 font-medium text-foreground">
+        <Radio className="mr-2 inline h-4 w-4" aria-hidden="true" /><span>Neue Sensoren zuordnen</span> <span>({open.length}{open.length >= 50 ? '+' : ''})</span>
+      </summary>
       <p className="mt-1 text-xs text-muted-foreground">Zu welchem Raum in diesem Modell gehören diese Sensoren? Danach erscheinen ihre Werte im Raum-Popup.</p>
       <ul className="mt-3 space-y-2">
         {open.map(sensor => <li key={sensor.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-white/60 bg-white/40 px-3 py-2">
@@ -66,7 +69,7 @@ export default function SensorPlacementPanel({ documentID, onPlaced }) {
             onClick={() => answer(sensor, { skip: true })}>Nicht in diesem Modell</Button>
         </li>)}
       </ul>
-    </>}
+    </details>}
     {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
   </section>;
 }
