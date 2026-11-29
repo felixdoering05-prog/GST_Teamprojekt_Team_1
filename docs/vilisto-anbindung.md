@@ -20,7 +20,7 @@ Die Schreib-Endpunkte (`…/settings`, `…/settings/unset`) sind nicht eingebau
 
 - Abruf alle 15 Minuten (einstellbar: 5–60). Üblich ist eine Anfrage, mit neuer Anmeldung zwei, höchstens drei.
 - Jedes Thermostat wird ein Sensor `VILISTO-<ID>` für Temperatur. Die Solltemperatur wird nicht als Messwert gespeichert.
-- Der erste Wert ist nur ein Vergleichswert, denn sein Alter ist unbekannt. Das gilt auch nach einer Lücke von mehr als dem 2,5-Fachen des Abstands. Ein Messwert entsteht erst bei einer **Wertänderung**. `measured_at` ist der **Abrufzeitpunkt**, der Hinweis steht am Messwert.
+- Der erste Wert je Thermostat wird sofort gespeichert, danach nur **Wertänderungen**. `measured_at` ist der **Abrufzeitpunkt**. Der erste Wert und Änderungen nach einer Lücke von mehr als dem 2,5-Fachen des Abstands können älter sein; das steht in der Notiz am Messwert, in den Anzeigen aber nicht. `summary.uncertain` zählt sie.
 - Bleibt ein Wert gleich, entsteht kein neuer Eintrag. Nach 24 Stunden zeigt die Web-App ihn als veraltet, die iPhone-Raumkarte sowie 3D-Popup und „Smart Home“ nach zwei Stunden. Der letzte Wert bleibt überall sichtbar.
 - Vollständiges Archiv der gespeicherten Änderungen: `app_vilisto_samples`. Die Anzeigen nutzen `Measurement`-Datensätze der letzten 48 Stunden, höchstens etwa 6.000, weil ein Konto auf 20.000 Datensätze begrenzt ist. Der neueste Wert je Thermostat bleibt immer erhalten. Das Archiv wird nicht automatisch gelöscht.
 - Bei einem Ausfall bleiben alle Werte erhalten. Die Pausen werden bis auf eine Stunde verlängert, nach abgelehnter Anmeldung sind es mindestens 30 Minuten. `Retry-After` wird bis 24 Stunden beachtet. Pausen gelten auch nach einem Neustart.
@@ -68,7 +68,9 @@ Die Telemetrie-Schnittstelle (u. a. iPhone-Dashboard) zeigt höchstens 100 Senso
 
 ## Kontrolle
 
-Administratorkonten sehen unter `GET /api/v1/admin/vilisto`, ob die Anbindung bereit ist, dazu letzten Erfolg und Fehler, die Vergleichswerte und wie viele Thermostate keinen Raum haben. `summary.extra_fields` nennt Felder, die Vilisto zusätzlich zur Doku sendet, nur mit Namen. Taucht dort ein Messzeitpunkt oder Raum auf, lässt sich die Anbindung nach Klärung mit Vilisto erweitern.
+Administratorkonten sehen unter `GET /api/v1/admin/vilisto`, ob die Anbindung bereit ist, dazu letzten Erfolg und Fehler, die zuletzt gelesenen Werte und wie viele Thermostate keinen Raum haben. `summary.extra_fields` nennt Felder, die Vilisto zusätzlich zur Doku sendet, nur mit Namen. Taucht dort ein Messzeitpunkt oder Raum auf, lässt sich die Anbindung nach Klärung mit Vilisto erweitern.
+
+`summary.time_probe` prüft das undokumentierte Feld `lastUpdates.time`: Formate als Muster (Ziffern werden zu `9`), Alter in Sekunden und in `pairs`, ob sich Wert und Zeit zwischen zwei Abrufen gemeinsam ändern. Zeiten ohne Zeitzone werden dabei nur versuchsweise als UTC gelesen. Auf gespeicherte Messwerte hat die Prüfung keinen Einfluss.
 
 | Fehler | Bedeutung |
 |---|---|
@@ -82,4 +84,6 @@ Administratorkonten sehen unter `GET /api/v1/admin/vilisto`, ob die Anbindung be
 
 ## Prüfstand
 
-Geprüft mit nachgebildeten Antworten nach der Doku (`dashboard/backend/test/vilisto.test.js`). **Nicht geprüft:** Anmeldung und Abruf bei Vilisto, echte Antwortfelder, Token-Laufzeit, Pfad und Anzahl der Thermostate. Dafür fehlen noch die Zugangsdaten.
+Automatische Tests mit nachgebildeten Antworten: `dashboard/backend/test/vilisto.test.js`.
+
+Erster echter Abruf am 29.11.2026: Anmeldung und Pfad `/v1/customers/{id}/thermostats` funktionieren. 171 Thermostate, alle mit Temperatur (16,49 bis 25,13). Nicht dokumentierte Felder: `customerName`, `operation`, `lastUpdates.time`. **Noch offen:** Bedeutung von `lastUpdates.time`, Einheit, Art der Temperatur, Token-Laufzeit und ob alle Geräte in D21 hängen.

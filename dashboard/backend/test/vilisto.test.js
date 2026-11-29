@@ -7,7 +7,7 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { initAccounts, accountRouter } = require('../src/accounts');
 const { service } = require('../src/twin');
-const { apiRoot, createClient, loadConfig, parseThermostats, syncVilisto, trimDisplay } = require('../src/vilisto');
+const { readProbeTime, apiRoot, createClient, loadConfig, parseThermostats, syncVilisto, trimDisplay } = require('../src/vilisto');
 
 // Nachgebildete Antworten nach dem Beispiel auf docs.vilisto.net/documentation/developers.
 const CUSTOMER = 42, MINUTE = 60000, STEP = 15 * MINUTE, PASSWORD = 'geheimes-test-passwort';
@@ -90,11 +90,12 @@ test('uses only the documented login and read request, without redirects', async
   assert.ok(calls.every(c => c.init.redirect === 'error' && c.init.signal));
 });
 
-test('first value is only a baseline, changes are stored once and set temperature never', async () => {
+test('first value is stored at once, changes are stored once and set temperature never', async () => {
   const client = createClient(fetchMock);
-  assert.equal((await sync(client, 0)).summary.baseline, 1);
+  const first = (await sync(client, 0)).summary;
+  assert.deepEqual([first.stored, first.uncertain], [1, 1]);
   assert.equal((await sensors()).length, 1);
-  assert.equal((await measurements()).length, 0);
+  assert.match((await measurements())[0].note, /kann älter sein/);
   assert.equal((await sync(client, 5)).status, 'waiting');
   assert.equal((await sync(client, 15)).summary.unchanged, 1);
   values = [[1001, 21.5]];
@@ -103,28 +104,30 @@ test('first value is only a baseline, changes are stored once and set temperatur
   values = [[1001, 21.04]];
   assert.equal((await sync(client, 60)).summary.stored, 1);
   const stored = await measurements();
-  assert.deepEqual(stored.map(m => [m.value, m.measured_at]), [[21.5, new Date(T0 + 30 * MINUTE).toISOString()], [21.04, new Date(T0 + 60 * MINUTE).toISOString()]]);
-  assert.ok(stored.every(m => m.source === 'real' && m.unit === '°C' && /keinen Messzeitpunkt/.test(m.note)));
-  assert.equal((await samples()).length, 2);
+  assert.deepEqual(stored.map(m => [m.value, m.measured_at]), [[21.04, new Date(T0).toISOString()], [21.5, new Date(T0 + 30 * MINUTE).toISOString()], [21.04, new Date(T0 + 60 * MINUTE).toISOString()]]);
+  assert.ok(stored.every(m => m.source === 'real' && m.unit === '°C' && /keinen (dokumentierten )?Messzeitpunkt/.test(m.note)));
+  assert.deepEqual(stored.map(m => /kann älter sein/.test(m.note)), [true, false, false]);
+  assert.equal((await samples()).length, 3);
   assert.equal(calls.filter(c => c.target.endsWith('/auth/login')).length, 1);
 });
 
-test('after an outage nothing is deleted and the first value is a baseline again', async () => {
+test('after an outage nothing is deleted and a changed value is marked as possibly older', async () => {
   const client = createClient(fetchMock);
   await sync(client, 0); values = [[1001, 22]]; await sync(client, 15);
   reply = () => { throw new Error('network down ' + PASSWORD); };
   const failed = await sync(client, 30);
   assert.deepEqual(failed, { status: 'error', error: 'unreachable' });
-  assert.equal((await measurements()).length, 1);
+  assert.equal((await measurements()).length, 2);
   reply = null; values = [[1001, 25]];
-  assert.equal((await sync(client, 180)).summary.baseline, 1);
-  assert.equal((await measurements()).length, 1);
+  assert.deepEqual((({ stored, uncertain }) => [stored, uncertain])((await sync(client, 180)).summary), [1, 1]);
+  assert.match((await measurements()).at(-1).note, /kann älter sein/);
+  assert.equal((await sync(client, 400)).summary.unchanged, 1);
   assert.equal((await state()).last_error, null);
   values = [[1001, 25.2]];
-  assert.equal((await sync(client, 195)).summary.stored, 1);
+  assert.equal((await sync(client, 415)).summary.stored, 1);
 });
 
-test('invalid, foreign and duplicate thermostats are skipped; missing values do not refresh the baseline', async () => {
+test('invalid, foreign and duplicate thermostats are skipped; missing values are never stored', async () => {
   const parsed = parseThermostats([thermostat(1, 20), thermostat(1, 30), thermostat(2, 99), thermostat(3, null), thermostat(4, '21'),
     { ...thermostat(5, 20), customerId: 7 }, { ...thermostat(6, 20), customerId: undefined, customer_id: CUSTOMER }, { id: 'x' }, null,
     thermostat(7, 20, { roomName: 'privat', lastUpdates: { temperature: 20, measuredAt: 1 } })], CUSTOMER);
@@ -136,8 +139,8 @@ test('invalid, foreign and duplicate thermostats are skipped; missing values do 
   await sync(client, 0);
   for (const minutes of [15, 30, 45]) { values = [[1001, null]]; assert.equal((await sync(client, minutes)).summary.without_value, 1); }
   values = [[1001, 23]];
-  assert.equal((await sync(client, 60)).summary.baseline, 1);
-  assert.equal((await measurements()).length, 0);
+  assert.equal((await sync(client, 60)).summary.uncertain, 1);
+  assert.deepEqual((await measurements()).map(m => m.value), [21.04, 23]);
 });
 
 test('expired token: one new login; rejected login pauses even after a restart', async () => {
@@ -179,14 +182,14 @@ test('rooms are assigned by hand and then reach room card, heat map and telemetr
   assert.equal((await request(`${base}/sensors/${sensor.id}/room`, 'PUT', { room_id: room.id })).status, 200);
   values = [[1001, 22.5]];
   await sync(client, 15);
-  assert.equal((await measurements())[0].room_id, room.id);
+  assert.equal((await measurements()).at(-1).room_id, room.id);
   const latest = (await request(`${base}/rooms/${room.id}/latest`)).data.reading;
   assert.deepEqual([latest.value, latest.source, latest.provider, latest.sensor_code], [22.5, 'real', 'vilisto', 'VILISTO-1001']);
   assert.equal('vilisto' in latest, false);
   const heat = (await request(`${base}/room-temperatures`)).data.rooms.find(r => r.id === room.id).reading;
   assert.deepEqual([heat.value, heat.provider], [22.5, 'vilisto']);
   const telemetry = (await request(`${base}?source=real`)).data;
-  assert.deepEqual([telemetry.sensors.length, telemetry.measurements[0].value], [1, 22.5]);
+  assert.deepEqual([telemetry.sensors.length, telemetry.measurements.at(-1).value], [1, 22.5]);
   assert.equal((await request(`${base}?source=demo`)).data.measurements.length, 0);
 });
 
@@ -199,8 +202,8 @@ test('a manually changed sensor does not stop the others; its value stays in the
   values = [[1001, 21], [1002, 21]];
   const { summary } = await sync(client, 15);
   assert.deepEqual([summary.stored, summary.display_blocked], [2, 1]);
-  assert.deepEqual((await measurements()).map(m => m.sensor_code), ['VILISTO-1002']);
-  assert.equal((await samples()).length, 2);
+  assert.deepEqual((await measurements()).filter(m => m.value === 21).map(m => m.sensor_code), ['VILISTO-1002']);
+  assert.equal((await samples()).length, 4);
 });
 
 test('trimming removes only old imported display rows and keeps archive, newest value and other readings', async () => {
@@ -208,11 +211,11 @@ test('trimming removes only old imported display rows and keeps archive, newest 
   for (const [minutes, value] of [[0, 20], [15, 21], [30, 22], [45, 23]]) { values = [[1001, value]]; await sync(client, minutes); }
   const sensor = (await sensors())[0];
   await service(db, owner.user.id).entities.Measurement.create({ building_id: String(building.id), sensor_id: sensor.id, sensor_code: 'VILISTO-1001', metric: 'temperature', value: 19, measured_at: new Date(T0 - 99 * 3600000).toISOString(), source: 'real' });
-  assert.equal(await trimDisplay(db, building.id, owner.user.id, T0, 2), 1);
+  assert.equal(await trimDisplay(db, building.id, owner.user.id, T0, 2), 2);
   assert.deepEqual((await measurements()).map(m => m.value), [19, 22, 23]);
   assert.equal(await trimDisplay(db, building.id, owner.user.id, T0 + 99 * 3600000), 1);
   assert.deepEqual((await measurements()).map(m => m.value), [19, 23]);
-  assert.equal((await samples()).length, 3);
+  assert.equal((await samples()).length, 4);
 });
 
 test('status is only for administrators and never contains credentials or tokens', async () => {
@@ -246,4 +249,39 @@ test('3D model asks for the room, then always shows the last value in popup and 
   await db.query("UPDATE app_twin_records SET data=jsonb_set(data,'{measured_at}',to_jsonb($1::text)) WHERE entity='Measurement'", [new Date(Date.now() - 3 * 3600000).toISOString()]);
   const old = (await request(`/documents/${doc}/sensor-overlay`)).data.rooms.find(r => r.space_id === 105);
   assert.deepEqual([old.values[0].value, old.stale], [21.5, true]);
+});
+
+test('time probe reports masked formats, ages and whether time and value change together', async () => {
+  assert.deepEqual(readProbeTime('2026-11-29T14:20:00.000Z'), { shape: '9999-99-99T99:99:99.999Z', ms: Date.parse('2026-11-29T14:20:00Z') });
+  assert.deepEqual(readProbeTime('2026-11-29 14:20:00'), { shape: '9999-99-99 99:99:99', ms: Date.parse('2026-11-29T14:20:00Z') });
+  assert.deepEqual(readProbeTime(1796000000), { shape: 'number:s', ms: 1796000000000 });
+  assert.deepEqual(readProbeTime(1796000000000), { shape: 'number:ms', ms: 1796000000000 });
+  assert.deepEqual(readProbeTime(5), { shape: 'number:other', ms: null });
+  assert.deepEqual(readProbeTime('Geheim <x>'), { shape: 'AAAAAA ?A?', ms: null });
+  assert.deepEqual(readProbeTime(null), { shape: 'null', ms: null });
+  const client = createClient(fetchMock);
+  const at = (id, temperature, minutes) => thermostat(id, temperature, { lastUpdates: { temperature, time: new Date(T0 + minutes * MINUTE).toISOString() } });
+  values = [at(1, 20, -5), at(2, 20, -5), at(3, 20, -5), at(4, 20, -5)];
+  let probe = (await sync(client, 0)).summary.time_probe;
+  assert.deepEqual([probe.shapes, probe.age_seconds], [{ '9999-99-99T99:99:99.999Z': 4 }, { min: 300, median: 300, max: 300, future: 0 }]);
+  values = [at(1, 21, 10), at(2, 21, -5), at(3, 20, 10), at(4, 20, -5)];
+  const second = (await sync(client, 15)).summary;
+  probe = second.time_probe;
+  assert.deepEqual(probe.pairs, { value_and_time: 1, value_only: 1, time_only: 1, neither: 1 });
+  // Die Prüfung ändert nichts am Messzeitpunkt: weiterhin Abrufzeit.
+  assert.deepEqual([...new Set((await measurements()).map(m => m.measured_at))], [T0, T0 + 15 * MINUTE].map(t => new Date(t).toISOString()));
+  assert.equal((await sync(client, 30)).summary.time_probe.pairs.neither, 5);
+});
+
+test('values fetched before this fix are stored at the next fetch even when unchanged, exactly once', async () => {
+  const client = createClient(fetchMock);
+  values = [[1001, 21.04], [1002, 19.5]];
+  await sync(client, 0);
+  await db.query('DELETE FROM app_vilisto_samples');
+  await db.query("DELETE FROM app_twin_records WHERE entity='Measurement'");
+  const { summary } = await sync(client, 15);
+  assert.deepEqual([summary.stored, summary.uncertain, summary.unchanged], [2, 2, 0]);
+  assert.ok((await measurements()).every(m => /kann älter sein/.test(m.note)));
+  assert.equal((await sync(client, 30)).summary.unchanged, 2);
+  assert.equal((await measurements()).length, 2);
 });
