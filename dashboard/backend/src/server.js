@@ -3,6 +3,7 @@ const {usageMiddleware}=require('./admin');
 const express = require('express');
 const {Pool} = require('pg');
 const {startResetMailWorker}=require('./password-reset');
+const {startVilistoWorker}=require('./vilisto');
 const {initAccounts,accountRouter}=require('./accounts');
 const app = express();
 const db = new Pool({connectionString:process.env.DATABASE_URL});
@@ -13,4 +14,4 @@ app.get('/api/health',async(req,res)=>{try{await db.query('SELECT 1');res.json({
 // Retired unauthenticated starter API: preserve legacy rows, expose none.
 app.all('/api/buildings',retiredLegacyBuildings);
 app.use('/api/v1',accountRouter(db));
-const port=3001;init().then(()=>{const cleanup=setInterval(()=>db.query("DELETE FROM app_api_usage_hourly WHERE hour<now()-interval '30 days'").catch(()=>{}),3600000);cleanup.unref();startResetMailWorker(db);return app.listen(port,'0.0.0.0',()=>console.log(`API on ${port}`))}).catch(e=>{console.error(e);process.exit(1)});
+const port=3001;init().then(()=>{const cleanup=setInterval(()=>db.query("DELETE FROM app_api_usage_hourly WHERE hour<now()-interval '30 days'").catch(()=>{}),3600000);cleanup.unref();startResetMailWorker(db);startVilistoWorker(db);return app.listen(port,'0.0.0.0',()=>console.log(`API on ${port}`))}).catch(e=>{console.error(e);process.exit(1)});

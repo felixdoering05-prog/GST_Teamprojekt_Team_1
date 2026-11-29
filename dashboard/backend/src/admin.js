@@ -1,6 +1,7 @@
 const express=require('express');
 const {readFile}=require('node:fs/promises');
 const {initAccountLimits,validate:validateLimits,describe:describeLimits,saveLimits}=require('./account-limits');
+const {vilistoStatus}=require('./vilisto');
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
 const adminIDs=()=>new Set((process.env.D21_ADMIN_USER_IDS||'').split(',').filter(v=>/^[1-9]\d*$/.test(v)).map(Number));
 async function initAdmin(db){
@@ -41,6 +42,7 @@ function adminRouter(db,requireAccount,options={}){
   let key_configured=false;try{const key=await readFile(process.env.GEMINI_API_KEY_FILE||'/run/d21-ai/gemini-api-key','utf8');key_configured=key.trim().length>=20;}catch{}
   res.json({generated_at:new Date().toISOString(),counts:{...counts.rows[0],database_bytes:database.rows[0]?.bytes},ai:{...ai.rows[0],provider:'Google Gemini',model:process.env.GEMINI_MODEL||'gemini-3.5-flash-lite',enabled:process.env.GEMINI_ENABLED==='true',key_configured,limits:{account_24h:20,project_24h:100,account_minute:3,concurrent:2},provider_limits:'Zusätzliche Anbieter-Limits werden nicht automatisch vom Anbieter abgefragt. Beobachtet bei h_da: 2 Anfragen / 10 Sekunden; h_da ist hier nicht als aktiv bestätigt.',note:'Rollierende 24 Stunden. Angenommene fehlgeschlagene Anfragen zählen mit; Wiederholungen aus dem Antwortcache nicht. Die älteste Anfrage fällt schrittweise aus dem Fenster, kein gemeinsamer Reset.'},http:{...usage.rows[0],since:first.rows[0]?.since,series:series.rows,note:'Stündliche Zähler seit Einrichtung, laufende Stunde enthalten. Ohne Gesundheitsprüfung und Verwaltungsabfragen. Keine Anfrageinhalte oder URLs gespeichert.'},host,host_error,host_stale:host?Date.now()-Date.parse(host.collected_at)>120000:true});
  }));
+ r.get('/vilisto',wrap(async(req,res)=>res.json(await vilistoStatus(db,options.vilisto))));
  r.get('/users',wrap(async(req,res)=>{
   const limit=Number(req.query.limit||50),offset=Number(req.query.offset||0);
   if(!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(offset)||offset<0||offset>100000)return res.status(400).json({error:'Ungültige Seitenauswahl.'});

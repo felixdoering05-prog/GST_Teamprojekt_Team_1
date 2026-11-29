@@ -64,7 +64,8 @@ async function roomTemperatures(db, building) {
   db.query(`SELECT id, data->>'name' AS name, data->'level' AS level FROM app_twin_records
    WHERE user_id=$1 AND data->>'building_id'=$2 AND entity='Floor'`, params),
   db.query(`SELECT s.data->>'room_id' AS room_id, s.data->>'sensor_code' AS sensor_code,
-   m.id, m.data->'value' AS value, m.data->>'measured_at' AS measured_at
+   m.id, m.data->'value' AS value, m.data->>'measured_at' AS measured_at,
+   EXISTS (SELECT 1 FROM app_vilisto_devices v WHERE v.sensor_id=s.id) AS vilisto
    FROM app_twin_records s JOIN app_twin_records m ON m.user_id=s.user_id AND m.data->>'sensor_id'=s.id
    WHERE s.user_id=$1 AND s.data->>'building_id'=$2 AND s.entity='Sensor'
     AND s.data->>'metric'='temperature' AND s.data->>'source' IS DISTINCT FROM 'demo'
@@ -81,7 +82,7 @@ async function roomTemperatures(db, building) {
   if (!Number.isFinite(time) || !Number.isFinite(reading.value)) continue;
   const previous = latest.get(reading.room_id);
   if (!previous || time > previous.time || (time === previous.time && reading.id > previous.id)) {
-   latest.set(reading.room_id, { time, id: reading.id, value: reading.value, sensor_code: reading.sensor_code, provider: 'sensor' });
+   latest.set(reading.room_id, { time, id: reading.id, value: reading.value, sensor_code: reading.sensor_code, provider: reading.vilisto ? 'vilisto' : 'sensor' });
   }
  }
  for (const reading of await haRoomTemperatures(db, building)) {
@@ -101,7 +102,8 @@ async function latestRoomReading(db, building, roomID) {
  const [native, homeAssistant] = await Promise.all([
   db.query(`SELECT m.data->>'metric' AS metric, m.data->'value' AS value, m.data->>'measured_at' AS measured_at,
     s.data->>'sensor_code' AS sensor_code, COALESCE(NULLIF(m.data->>'unit',''),s.data->>'unit') AS unit,
-    CASE WHEN s.data->>'source'='demo' THEN 'demo' ELSE m.data->>'source' END AS source
+    CASE WHEN s.data->>'source'='demo' THEN 'demo' ELSE m.data->>'source' END AS source,
+    EXISTS (SELECT 1 FROM app_vilisto_devices v WHERE v.sensor_id=s.id) AS vilisto
    FROM app_twin_records s JOIN app_twin_records m ON m.user_id=s.user_id AND m.data->>'sensor_id'=s.id
    WHERE s.user_id=$1 AND s.data->>'building_id'=$2 AND s.entity='Sensor' AND s.data->>'room_id'=$3
     AND m.entity='Measurement' AND m.data->>'building_id'=$2 AND m.data->>'metric'=s.data->>'metric'
@@ -110,7 +112,7 @@ async function latestRoomReading(db, building, roomID) {
   haRoomClimate(db, building.id, roomID),
  ]);
  const readings = [
-  ...native.rows,
+  ...native.rows.map(({ vilisto, ...row }) => vilisto ? { ...row, provider: 'vilisto' } : row),
   ...(homeAssistant[0]?.values ?? []).map(row => ({ ...row, source: 'real', provider: 'home-assistant' })),
  ];
  let latest = null, latestAt = -Infinity;

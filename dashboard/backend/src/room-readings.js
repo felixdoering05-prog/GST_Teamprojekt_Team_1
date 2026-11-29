@@ -1,5 +1,7 @@
 // Combine sources per room instead of letting the last ESP32 hide a CO2 sensor.
 const METRICS=['temperature','humidity','co2'];
+// Vilisto wird nur alle 5–60 Minuten abgefragt; gespeichert werden nur Änderungen.
+const STALE_MS={vilisto:7200000},DEFAULT_STALE_MS=180000;
 function mergeRoomReadings(rows,now=Date.now()){
  const groups=new Map();
  for(const row of rows){
@@ -9,7 +11,7 @@ function mergeRoomReadings(rows,now=Date.now()){
   for(const value of row.values||[]){
    if(!METRICS.includes(value.metric)||!Number.isFinite(value.value))continue;
    const measured_at=value.measured_at||row.updated_at||null;
-   const stale=!Number.isFinite(Date.parse(measured_at))||now-Date.parse(measured_at)>180000;
+   const stale=!Number.isFinite(Date.parse(measured_at))||now-Date.parse(measured_at)>(STALE_MS[value.provider]||DEFAULT_STALE_MS);
    const entry={...value,measured_at,source:value.source||row.source,stale,device_id:row.device_id||null,sensor_id:value.sensor_id||null};
    const duplicate=entry.sensor_id?group.readings.findIndex(v=>v.sensor_id===entry.sensor_id&&v.metric===entry.metric&&v.source===entry.source):-1;
    if(duplicate<0)group.readings.push(entry);

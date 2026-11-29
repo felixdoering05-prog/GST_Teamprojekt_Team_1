@@ -38,3 +38,10 @@ test('saved room names for all rooms are validated', () => {
   assert.deepEqual([...names], [[245, 'Schlafzimmer']]);
   assert.equal(sanitizeRoomNames('nonsense').size, 0);
 });
+
+test('marks Vilisto rooms and keeps up to 500 rooms', () => {
+  const rooms = Array.from({ length: 501 }, (_, i) => ({ space_id: i + 1, source: 'real', values: [{ metric: 'temperature', value: 21, provider: 'vilisto' }] }));
+  const result = sanitizeRoomSensors(rooms);
+  assert.equal(result.length, 500);
+  assert.equal(result[0].vilisto, true);
+});

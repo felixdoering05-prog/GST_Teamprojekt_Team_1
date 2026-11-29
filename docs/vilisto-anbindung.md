@@ -1,0 +1,85 @@
+# Vilisto-Anbindung für D21
+
+Stand: 29.11.2026. Der Projektserver ruft die Werte direkt bei Vilisto ab, ohne Home Assistant. Die Anbindung liest nur. Quelle: [API-Referenz](https://docs.vilisto.net/api), [Developers](https://docs.vilisto.net/documentation/developers) und die dort verlinkte OpenAPI-Datei (Version 1.0.0).
+
+## Was die API bietet
+
+| Thema | Laut Dokumentation |
+|---|---|
+| Anmeldung | `POST /v1/auth/login` mit E-Mail und Passwort eines **API-Nutzers**; Antwort: JWT. Gültigkeitsdauer nicht genannt. Einen API-Schlüssel gibt es nicht. |
+| Lesen | `GET /v1/customers/{customer_id}/thermostats`: alle Thermostate, die der Nutzer sehen darf |
+| Werte | Thermostat-ID, Kunden-ID, letzte Temperatur, letzte Solltemperatur, Einstellungen. Eine Einheit ist nicht angegeben; die Anbindung nimmt °C an (Beispielwert 21.04). |
+| Rate-Limit | 20 Anfragen pro Minute |
+| Nicht beschrieben | **Messzeitpunkt**, Zeitzone, Raum, Gebäude, Luftfeuchte, CO₂, Verlauf, Paging |
+
+Widerspruch in der Doku: Das Beispiel unter „Developers“ nennt `POST /v1/api/customers/…`, API-Referenz und OpenAPI-Datei nennen `GET /v1/customers/…`. Verwendet wird nur der zweite Weg. Bei `http_error:404` den richtigen Pfad bei Vilisto erfragen.
+
+Die Schreib-Endpunkte (`…/settings`, `…/settings/unset`) sind nicht eingebaut.
+
+## Wie Werte gespeichert werden
+
+- Abruf alle 15 Minuten (einstellbar: 5–60). Üblich ist eine Anfrage, mit neuer Anmeldung zwei, höchstens drei.
+- Jedes Thermostat wird ein Sensor `VILISTO-<ID>` für Temperatur. Die Solltemperatur wird nicht als Messwert gespeichert.
+- Der erste Wert ist nur ein Vergleichswert, denn sein Alter ist unbekannt. Das gilt auch nach einer Lücke von mehr als dem 2,5-Fachen des Abstands. Ein Messwert entsteht erst bei einer **Wertänderung**. `measured_at` ist der **Abrufzeitpunkt**, der Hinweis steht am Messwert.
+- Bleibt ein Wert gleich, entsteht kein neuer Eintrag. Nach 24 Stunden zeigt die Web-App ihn als veraltet, die iPhone-Raumkarte sowie 3D-Popup und „Smart Home“ nach zwei Stunden. Der letzte Wert bleibt überall sichtbar.
+- Vollständiges Archiv der gespeicherten Änderungen: `app_vilisto_samples`. Die Anzeigen nutzen `Measurement`-Datensätze der letzten 48 Stunden, höchstens etwa 6.000, weil ein Konto auf 20.000 Datensätze begrenzt ist. Der neueste Wert je Thermostat bleibt immer erhalten. Das Archiv wird nicht automatisch gelöscht.
+- Bei einem Ausfall bleiben alle Werte erhalten. Die Pausen werden bis auf eine Stunde verlängert, nach abgelehnter Anmeldung sind es mindestens 30 Minuten. `Retry-After` wird bis 24 Stunden beachtet. Pausen gelten auch nach einem Neustart.
+- Der Fühler sitzt im Thermostat. Ob Vilisto auf Raumtemperatur umrechnet, sagt die Doku nicht.
+
+## Einrichten
+
+1. Bei support@vilisto.de E-Mail und Passwort eines API-Nutzers anfordern, möglichst **nur mit Leserechten**. Diese Daten nicht per Chat weitergeben.
+2. Auf dem Server anmelden und die Zugangsdatei anlegen. Im Editor einfügen: `{"email": "…", "password": "…"}`. Ein `"` oder `\` im Passwort braucht ein `\` davor.
+
+   ```bash
+   ssh root@185.56.151.249
+   ```
+
+   ```bash
+   install -d -m 700 /etc/d21-vilisto
+   ```
+
+   ```bash
+   (umask 077; nano /etc/d21-vilisto/credentials.json)
+   ```
+
+3. In `/opt/gst/dashboard/.env` ergänzen (keine Geheimnisse). `D21_CAMPUS_BUILDING_ID` muss dort schon auf das D21-Gebäude zeigen.
+
+   ```
+   VILISTO_ENABLED=true
+   VILISTO_BASE_URL=https://api-003.vilisto.net/v1/
+   VILISTO_CUSTOMER_ID=<Kunden-ID>
+   D21_VILISTO_CONFIG_DIR=/etc/d21-vilisto
+   ```
+
+4. Einmalig den API-Container mit den neuen Einstellungen neu anlegen. Die Datenbank bleibt unberührt. Spätere Änderungen an der Zugangsdatei wirken ohne Neustart, nach einer abgelehnten Anmeldung erst nach der Pause.
+
+   ```bash
+   cd /opt/gst/dashboard && docker-compose -p d21 rm -sf api && docker-compose -p d21 up --no-build --no-deps -d api
+   ```
+
+## Räume zuordnen
+
+Die API nennt keine Räume, deshalb rät der Server nicht. Welche Thermostat-ID in welchem Raum hängt, steht laut Doku im Vilisto-Dashboard. **Am einfachsten im 3D-Modell:** Das hochgeladene D21-Modell im BIM-Viewer öffnen. Über dem Modell fragt „Neue Sensoren zuordnen“ nach dem Raum. Danach erscheint der Wert im Raum-Popup und unter **Räume & Geräte → Smart Home**, sobald ein Messwert gespeichert wurde. Ein Raum, der in der Sensorik schon gewählt wurde, wird nur bei eindeutigem Namen automatisch mit dem Modell verknüpft. „Nicht in diesem Modell“ blendet die Frage dauerhaft aus. Die Web-App zeigt im 3D-Modell bis zu 500 Räume mit Werten, der Viewer der iPhone-App bis zu 50. Das geschützte Campusmodell (`campus-d21`) hat kein Smart-Home-Panel.
+
+Alternativ in der Web-App unter **Sensorik** den Sensor `VILISTO-<ID>` bearbeiten und den Raum wählen; in der iPhone-App geht es über die Sensorzuordnung. Ohne Raum erscheint der Wert in der Sensorik, aber nicht in 3D-Modell, Raumkarte und Heatmap. Die Zuordnung gilt auch für bereits angezeigte Werte. Hängen mehrere Thermostate in einem Raum, zeigen Raumkarte und Heatmap den zuletzt geänderten Wert, keinen Mittelwert.
+
+Die Telemetrie-Schnittstelle (u. a. iPhone-Dashboard) zeigt höchstens 100 Sensoren und 500 Messwerte, die Grenzwert-Automationen prüfen höchstens 100 Sensoren.
+
+## Kontrolle
+
+Administratorkonten sehen unter `GET /api/v1/admin/vilisto`, ob die Anbindung bereit ist, dazu letzten Erfolg und Fehler, die Vergleichswerte und wie viele Thermostate keinen Raum haben. `summary.extra_fields` nennt Felder, die Vilisto zusätzlich zur Doku sendet, nur mit Namen. Taucht dort ein Messzeitpunkt oder Raum auf, lässt sich die Anbindung nach Klärung mit Vilisto erweitern.
+
+| Fehler | Bedeutung |
+|---|---|
+| `login_rejected` | E-Mail oder Passwort abgelehnt |
+| `access_rejected` | Token trotz neuer Anmeldung abgelehnt |
+| `http_error:403` / `:404` | Keine Rechte / Kunden-ID oder Pfad prüfen |
+| `rate_limited` | Vilisto bremst, der Server wartet |
+| `unreachable` | Keine Verbindung, Weiterleitung oder Zeitlimit (15 s) |
+| `invalid_response`, `response_too_large` | Antwort weicht von der Doku ab oder ist über 2 MB groß |
+| `account_limit`, `storage_error` | Datensatzlimit des Kontos / Datenbankfehler |
+
+## Prüfstand
+
+Geprüft mit nachgebildeten Antworten nach der Doku (`dashboard/backend/test/vilisto.test.js`). **Nicht geprüft:** Anmeldung und Abruf bei Vilisto, echte Antwortfelder, Token-Laufzeit, Pfad und Anzahl der Thermostate. Dafür fehlen noch die Zugangsdaten.

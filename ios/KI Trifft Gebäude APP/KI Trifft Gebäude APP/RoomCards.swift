@@ -231,6 +231,7 @@ struct RoomCardView: View {
     }
     private func sourceLabel(_ reading: RoomLatestReading) -> String {
         if reading.provider == "home-assistant" { return "Home Assistant" }
+        if reading.provider == "vilisto" { return "Vilisto" }
         if reading.source == "demo" { return tr("Demo") }
         return reading.sensor_code.map { tr("Sensor \($0)") } ?? tr("Sensor")
     }

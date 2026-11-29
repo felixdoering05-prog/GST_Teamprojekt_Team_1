@@ -1,0 +1,249 @@
+const { test, before, beforeEach, after } = require('node:test');
+const assert = require('node:assert/strict');
+const express = require('express');
+const { mkdtemp, writeFile, rm } = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { PGlite } = require('@electric-sql/pglite');
+const { initAccounts, accountRouter } = require('../src/accounts');
+const { service } = require('../src/twin');
+const { apiRoot, createClient, loadConfig, parseThermostats, syncVilisto, trimDisplay } = require('../src/vilisto');
+
+// Nachgebildete Antworten nach dem Beispiel auf docs.vilisto.net/documentation/developers.
+const CUSTOMER = 42, MINUTE = 60000, STEP = 15 * MINUTE, PASSWORD = 'geheimes-test-passwort';
+const T0 = Date.now() - 6 * 3600000;
+const thermostat = (id, temperature, more = {}) => ({
+  id, customerId: CUSTOMER, lastUpdates: { temperature, setTemp: 13.37 },
+  configuration: { userSetTemp: 21, trajectoryMinTemp: 13, trajectoryMaxTemp: 22 }, ...more,
+});
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
+
+let db, server, url, dir, env, owner, outsider, building, room, calls, values, reply;
+const fetchMock = async (target, init) => {
+  calls.push({ target, init });
+  const custom = reply && await reply(target, init);
+  if (custom) return custom;
+  return target.endsWith('/auth/login') ? json({ token: 'Bearer test.jwt.token', userInfo: { userId: 1 } })
+    : json({ thermostats: values.map(v => Array.isArray(v) ? thermostat(...v) : v) });
+};
+const request = async (route, method = 'GET', body, token = owner.token) => {
+  const response = await fetch(url + route, { method, headers: { 'Content-Type': 'application/json', 'X-D21-Session': token }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  return { status: response.status, data: await response.json() };
+};
+const sync = (client, minutes) => syncVilisto(db, client, { env, now: T0 + minutes * MINUTE });
+const measurements = async () => (await db.query("SELECT data FROM app_twin_records WHERE entity='Measurement' ORDER BY data->>'measured_at'")).rows.map(r => r.data);
+const sensors = async () => (await db.query("SELECT id,data FROM app_twin_records WHERE entity='Sensor' ORDER BY data->>'sensor_code'")).rows;
+const samples = async () => (await db.query('SELECT * FROM app_vilisto_samples ORDER BY measured_at,thermostat_id')).rows;
+const state = async () => (await db.query('SELECT * FROM app_vilisto_state')).rows[0];
+
+before(async () => {
+  const pg = new PGlite(); await pg.waitReady;
+  db = { query: (s, p) => pg.query(s, p), connect: async () => ({ query: (s, p) => pg.query(s, p), release() {} }), close: () => pg.close() };
+  await initAccounts(db);
+  dir = await mkdtemp(path.join(os.tmpdir(), 'vilisto-test-'));
+  const allow = new Set();
+  env = { VILISTO_ENABLED: 'true', VILISTO_BASE_URL: 'https://vilisto.example.test/v1/', VILISTO_CUSTOMER_ID: String(CUSTOMER), VILISTO_CREDENTIALS_FILE: path.join(dir, 'credentials.json') };
+  const app = express(); app.use(express.json());
+  app.use('/api/v1', accountRouter(db, { admin: { adminIDs: allow, vilisto: { env } } }));
+  server = app.listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
+  url = `http://127.0.0.1:${server.address().port}/api/v1`;
+  const register = async name => (await request('/auth/register', 'POST', { name, email: `${name}@example.test`, password: `SafeTestPassword${name}1` }, '')).data;
+  owner = await register('owner'); outsider = await register('outsider'); allow.add(owner.user.id);
+  building = (await request('/buildings', 'POST', { name: 'D21' })).data;
+  env.D21_CAMPUS_BUILDING_ID = String(building.id);
+  room = await service(db, owner.user.id).entities.Room.create({ name: 'Seminarraum', room_code: '1.01', building_id: String(building.id), source: 'real' });
+});
+beforeEach(async () => {
+  calls = []; values = [[1001, 21.04]]; reply = null;
+  await writeFile(env.VILISTO_CREDENTIALS_FILE, JSON.stringify({ email: 'api@example.test', password: PASSWORD }));
+  for (const table of ['app_vilisto_devices', 'app_vilisto_samples', 'app_vilisto_state']) await db.query(`DELETE FROM ${table}`);
+  await db.query("DELETE FROM app_twin_records WHERE entity IN ('Sensor','Measurement')");
+});
+after(async () => { await new Promise(r => server.close(r)); await db.close(); await rm(dir, { recursive: true }); });
+
+test('stays off without switch, customer, building or credentials and makes no request', async () => {
+  const client = createClient(fetchMock);
+  for (const change of [{ VILISTO_ENABLED: 'false' }, { VILISTO_CUSTOMER_ID: '' }, { D21_CAMPUS_BUILDING_ID: '' },
+    { D21_CAMPUS_BUILDING_ID: '999999' }, { VILISTO_BASE_URL: 'http://vilisto.example.test/v1' }, { VILISTO_CREDENTIALS_FILE: path.join(dir, 'missing.json') }]) {
+    assert.equal((await syncVilisto(db, client, { env: { ...env, ...change }, now: T0 })).status, 'off');
+  }
+  await writeFile(env.VILISTO_CREDENTIALS_FILE, `{"password":"${PASSWORD}" kaputt`);
+  const config = await loadConfig({ env });
+  assert.equal(config.ready, false);
+  assert.equal(JSON.stringify(config).includes(PASSWORD), false);
+  assert.equal(calls.length, 0);
+});
+
+test('accepts the base URL with or without v1, only over HTTPS', () => {
+  for (const value of ['https://a.test', 'https://a.test/', 'https://a.test/v1', 'https://a.test/v1/']) assert.equal(apiRoot(value), 'https://a.test/v1');
+  for (const value of ['http://a.test/v1', 'https://u:p@a.test/v1', 'https://a.test/other', 'https://a.test/v1?x=1', '']) assert.equal(apiRoot(value), null);
+});
+
+test('uses only the documented login and read request, without redirects', async () => {
+  await sync(createClient(fetchMock), 0);
+  assert.deepEqual(calls.map(c => [c.init.method || 'GET', c.target]), [
+    ['POST', 'https://vilisto.example.test/v1/auth/login'],
+    ['GET', `https://vilisto.example.test/v1/customers/${CUSTOMER}/thermostats`],
+  ]);
+  assert.deepEqual(JSON.parse(calls[0].init.body), { email: 'api@example.test', password: PASSWORD });
+  assert.equal(calls[1].init.headers.Authorization, 'Bearer test.jwt.token');
+  assert.ok(calls.every(c => c.init.redirect === 'error' && c.init.signal));
+});
+
+test('first value is only a baseline, changes are stored once and set temperature never', async () => {
+  const client = createClient(fetchMock);
+  assert.equal((await sync(client, 0)).summary.baseline, 1);
+  assert.equal((await sensors()).length, 1);
+  assert.equal((await measurements()).length, 0);
+  assert.equal((await sync(client, 5)).status, 'waiting');
+  assert.equal((await sync(client, 15)).summary.unchanged, 1);
+  values = [[1001, 21.5]];
+  assert.equal((await sync(client, 30)).summary.stored, 1);
+  assert.equal((await sync(client, 45)).summary.unchanged, 1);
+  values = [[1001, 21.04]];
+  assert.equal((await sync(client, 60)).summary.stored, 1);
+  const stored = await measurements();
+  assert.deepEqual(stored.map(m => [m.value, m.measured_at]), [[21.5, new Date(T0 + 30 * MINUTE).toISOString()], [21.04, new Date(T0 + 60 * MINUTE).toISOString()]]);
+  assert.ok(stored.every(m => m.source === 'real' && m.unit === '°C' && /keinen Messzeitpunkt/.test(m.note)));
+  assert.equal((await samples()).length, 2);
+  assert.equal(calls.filter(c => c.target.endsWith('/auth/login')).length, 1);
+});
+
+test('after an outage nothing is deleted and the first value is a baseline again', async () => {
+  const client = createClient(fetchMock);
+  await sync(client, 0); values = [[1001, 22]]; await sync(client, 15);
+  reply = () => { throw new Error('network down ' + PASSWORD); };
+  const failed = await sync(client, 30);
+  assert.deepEqual(failed, { status: 'error', error: 'unreachable' });
+  assert.equal((await measurements()).length, 1);
+  reply = null; values = [[1001, 25]];
+  assert.equal((await sync(client, 180)).summary.baseline, 1);
+  assert.equal((await measurements()).length, 1);
+  assert.equal((await state()).last_error, null);
+  values = [[1001, 25.2]];
+  assert.equal((await sync(client, 195)).summary.stored, 1);
+});
+
+test('invalid, foreign and duplicate thermostats are skipped; missing values do not refresh the baseline', async () => {
+  const parsed = parseThermostats([thermostat(1, 20), thermostat(1, 30), thermostat(2, 99), thermostat(3, null), thermostat(4, '21'),
+    { ...thermostat(5, 20), customerId: 7 }, { ...thermostat(6, 20), customerId: undefined, customer_id: CUSTOMER }, { id: 'x' }, null,
+    thermostat(7, 20, { roomName: 'privat', lastUpdates: { temperature: 20, measuredAt: 1 } })], CUSTOMER);
+  assert.deepEqual([...parsed.devices], [[1, 20], [2, null], [3, null], [4, null], [6, 20], [7, 20]]);
+  assert.equal(parsed.skipped, 4);
+  assert.deepEqual(parsed.extraFields, ['lastUpdates.measuredAt', 'roomName']);
+  assert.equal(JSON.stringify(parsed.extraFields).includes('privat'), false);
+  const client = createClient(fetchMock);
+  await sync(client, 0);
+  for (const minutes of [15, 30, 45]) { values = [[1001, null]]; assert.equal((await sync(client, minutes)).summary.without_value, 1); }
+  values = [[1001, 23]];
+  assert.equal((await sync(client, 60)).summary.baseline, 1);
+  assert.equal((await measurements()).length, 0);
+});
+
+test('expired token: one new login; rejected login pauses even after a restart', async () => {
+  const client = createClient(fetchMock);
+  await sync(client, 0); calls = [];
+  let expired = true;
+  reply = target => { if (target.endsWith('/thermostats') && expired) { expired = false; return json({}, 401); } };
+  assert.equal((await sync(client, 15)).status, 'ok');
+  assert.deepEqual(calls.map(c => c.target.split('/').pop()), ['thermostats', 'login', 'thermostats']);
+  reply = () => json({ message: PASSWORD }, 401);
+  assert.deepEqual(await sync(createClient(fetchMock), 30), { status: 'error', error: 'login_rejected:401' });
+  calls = [];
+  assert.equal((await sync(createClient(fetchMock), 59)).status, 'waiting');
+  assert.equal(calls.length, 0);
+  assert.equal(JSON.stringify(await state()).includes(PASSWORD), false);
+});
+
+test('rate limits and server errors respect Retry-After and never store values', async () => {
+  const client = createClient(fetchMock);
+  reply = target => target.endsWith('/thermostats') ? json({}, 429, { 'Retry-After': '7200' }) : null;
+  assert.equal((await sync(client, 0)).error, 'rate_limited:429');
+  assert.equal((await sync(client, 119)).status, 'waiting');
+  reply = target => target.endsWith('/thermostats') ? new Response('<html>') : null;
+  assert.equal((await sync(client, 120)).error, 'invalid_response');
+  reply = target => target.endsWith('/thermostats') ? json({ error: 'x' }) : null;
+  assert.equal((await sync(client, 300)).error, 'invalid_response');
+  reply = target => target.endsWith('/thermostats') ? new Response('x'.repeat(2 * 1024 * 1024 + 1)) : null;
+  assert.equal((await sync(client, 500)).error, 'response_too_large');
+  assert.equal((await sensors()).length, 0);
+});
+
+test('rooms are assigned by hand and then reach room card, heat map and telemetry as Vilisto', async () => {
+  const client = createClient(fetchMock);
+  await sync(client, 0);
+  const sensor = (await sensors())[0];
+  assert.equal(sensor.data.sensor_code, 'VILISTO-1001');
+  assert.equal(sensor.data.room_id, undefined);
+  const base = `/buildings/${building.id}/telemetry`;
+  assert.equal((await request(`${base}/sensors/${sensor.id}/room`, 'PUT', { room_id: room.id })).status, 200);
+  values = [[1001, 22.5]];
+  await sync(client, 15);
+  assert.equal((await measurements())[0].room_id, room.id);
+  const latest = (await request(`${base}/rooms/${room.id}/latest`)).data.reading;
+  assert.deepEqual([latest.value, latest.source, latest.provider, latest.sensor_code], [22.5, 'real', 'vilisto', 'VILISTO-1001']);
+  assert.equal('vilisto' in latest, false);
+  const heat = (await request(`${base}/room-temperatures`)).data.rooms.find(r => r.id === room.id).reading;
+  assert.deepEqual([heat.value, heat.provider], [22.5, 'vilisto']);
+  const telemetry = (await request(`${base}?source=real`)).data;
+  assert.deepEqual([telemetry.sensors.length, telemetry.measurements[0].value], [1, 22.5]);
+  assert.equal((await request(`${base}?source=demo`)).data.measurements.length, 0);
+});
+
+test('a manually changed sensor does not stop the others; its value stays in the archive', async () => {
+  const client = createClient(fetchMock);
+  values = [[1001, 20], [1002, 20]];
+  await sync(client, 0);
+  const changed = (await sensors())[0];
+  await db.query("UPDATE app_twin_records SET data=data||'{\"metric\":\"humidity\"}' WHERE id=$1", [changed.id]);
+  values = [[1001, 21], [1002, 21]];
+  const { summary } = await sync(client, 15);
+  assert.deepEqual([summary.stored, summary.display_blocked], [2, 1]);
+  assert.deepEqual((await measurements()).map(m => m.sensor_code), ['VILISTO-1002']);
+  assert.equal((await samples()).length, 2);
+});
+
+test('trimming removes only old imported display rows and keeps archive, newest value and other readings', async () => {
+  const client = createClient(fetchMock);
+  for (const [minutes, value] of [[0, 20], [15, 21], [30, 22], [45, 23]]) { values = [[1001, value]]; await sync(client, minutes); }
+  const sensor = (await sensors())[0];
+  await service(db, owner.user.id).entities.Measurement.create({ building_id: String(building.id), sensor_id: sensor.id, sensor_code: 'VILISTO-1001', metric: 'temperature', value: 19, measured_at: new Date(T0 - 99 * 3600000).toISOString(), source: 'real' });
+  assert.equal(await trimDisplay(db, building.id, owner.user.id, T0, 2), 1);
+  assert.deepEqual((await measurements()).map(m => m.value), [19, 22, 23]);
+  assert.equal(await trimDisplay(db, building.id, owner.user.id, T0 + 99 * 3600000), 1);
+  assert.deepEqual((await measurements()).map(m => m.value), [19, 23]);
+  assert.equal((await samples()).length, 3);
+});
+
+test('status is only for administrators and never contains credentials or tokens', async () => {
+  await sync(createClient(fetchMock), 0);
+  assert.equal((await request('/admin/vilisto', 'GET', undefined, outsider.token)).status, 403);
+  const { status, data } = await request('/admin/vilisto');
+  assert.equal(status, 200);
+  assert.deepEqual([data.ready, data.unassigned, data.devices[0].thermostat_id, data.devices[0].last_value], [true, 1, 1001, 21.04]);
+  for (const secret of [PASSWORD, 'api@example.test', 'test.jwt.token']) assert.equal(JSON.stringify(data).includes(secret), false);
+});
+
+test('3D model asks for the room, then always shows the last value in popup and Smart Home data', async () => {
+  const spaces = Array.from({ length: 60 }, (_, i) => `#${100 + i}=IFCSPACE('${String(i).padStart(22, 'a')}',$,'${200 + i}',$,$,$,$,'Labor ${i}',$,.INTERNAL.,$);`).join('');
+  const ifc = Buffer.from(`ISO-10303-21;HEADER;FILE_SCHEMA(('IFC4'));ENDSEC;DATA;${spaces}ENDSEC;END-ISO-10303-21;`);
+  const doc = (await db.query("INSERT INTO app_documents(building_id,name,mime_type,size,content) VALUES($1,'H_DA_D21_Final.ifc','application/x-step',$2,$3) RETURNING id", [building.id, ifc.length, ifc])).rows[0].id;
+  const ids = Array.from({ length: 60 }, (_, i) => 2001 + i), client = createClient(fetchMock);
+  const start = Date.now() - 80 * MINUTE, run = minutes => syncVilisto(db, client, { env, now: start + minutes * MINUTE });
+  values = ids.map(id => [id, 20]); await run(0);
+  const placement = `/documents/${doc}/sensor-placement`;
+  const open = (await request(`${placement}/sync`, 'POST', {})).data.open;
+  assert.deepEqual([open.length, open[0].reason, open[0].suggested_space_id], [50, 'no-room', null]);
+  for (const [i, sensor] of (await sensors()).entries()) assert.equal((await request(`${placement}/${sensor.id}`, 'PUT', { space_id: 100 + i })).status, 200);
+  values = ids.map(id => [id, 21.5]); assert.equal((await run(15)).summary.stored, 60);
+  const overlay = (await request(`/documents/${doc}/sensor-overlay`)).data.rooms;
+  assert.equal(overlay.length, 60);
+  // Pflichtfelder der iPhone-App (RoomSensorOverlay.Room).
+  assert.ok(overlay.every(r => typeof r.device_id === 'string' && typeof r.hardware === 'string'));
+  const shown = overlay.find(r => r.space_id === 105);
+  // Der Wert ist 65 Minuten alt: weiterhin sichtbar und noch nicht veraltet.
+  assert.deepEqual([shown.values[0].value, shown.values[0].provider, shown.stale, shown.source], [21.5, 'vilisto', false, 'real']);
+  await db.query("UPDATE app_twin_records SET data=jsonb_set(data,'{measured_at}',to_jsonb($1::text)) WHERE entity='Measurement'", [new Date(Date.now() - 3 * 3600000).toISOString()]);
+  const old = (await request(`/documents/${doc}/sensor-overlay`)).data.rooms.find(r => r.space_id === 105);
+  assert.deepEqual([old.values[0].value, old.stale], [21.5, true]);
+});

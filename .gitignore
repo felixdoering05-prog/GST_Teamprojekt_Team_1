@@ -66,3 +66,6 @@ private-ai/
 # Local browser QA artifacts
 /.playwright-cli/
 /output/playwright/
+
+# Vilisto credentials (server only)
+**/private-vilisto/

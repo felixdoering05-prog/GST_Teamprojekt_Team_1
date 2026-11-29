@@ -1,5 +1,12 @@
 # Änderungsverlauf
 
+## 29. November 2026 – Vilisto-Thermostate für D21 (nur lesend)
+
+- Der Server kann Temperaturen der Vilisto-Thermostate direkt abrufen, ohne Home Assistant. Ohne Zugangsdatei bleibt die Anbindung aus. Thermostate werden nicht gesteuert.
+- Neue Sensoren `VILISTO-<Thermostat-ID>` erscheinen in der Sensorik ohne Raum und werden dort von Hand zugeordnet. Im 3D-Modell fragt „Neue Sensoren zuordnen“ nach dem Raum. Raum-Popup, Smart-Home-Panel, Raumkarte und Modellvorschau nennen „Vilisto“ als Quelle; Popup und Panel zeigen Vilisto-Werte erst nach zwei Stunden als alt. Das 3D-Modell im Web zeigt jetzt Werte aus bis zu 500 statt 50 Räumen.
+- Die iPhone-App kann Raumwerte im 3D-Modell auch dann lesen, wenn ein Sensor direkt einem Raum zugeordnet ist.
+- Vilisto liefert keinen Messzeitpunkt. Gespeichert werden nur Wertänderungen mit dem Abrufzeitpunkt. Einrichtung und Grenzen: `docs/vilisto-anbindung.md`.
+
 ## 25. November 2026 – WLAN-Präsenz: Knoten Räumen zuordnen
 
 - Ein ESP32-Knoten lässt sich unter **Sensorik → WLAN-Präsenz** einem Raum des Gebäudes zuordnen (Auswahlliste der Räume aus dem Gebäudemodell) oder weiterhin frei benennen.
