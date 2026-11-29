@@ -4,10 +4,12 @@
 //   GET  /v1/customers/{customer_id}/thermostats  → Thermostate mit letzter Temperatur
 // Die Endpunkte zum Ändern von Thermostaten sind hier absichtlich nicht vorhanden.
 //
-// Die API liefert weder Messzeitpunkt noch Raum. Deshalb:
-// - Gespeichert werden der erste Wert und danach nur Änderungen, jeweils mit dem Abrufzeitpunkt.
-//   So gibt es keine Duplikate, und ein ausgefallenes Thermostat wirkt nicht dauerhaft aktuell.
-// - Der erste Wert und Änderungen nach einer Abruflücke können älter sein; das steht am Messwert.
+// Messzeitpunkt ist das undokumentierte Feld lastUpdates.time, sofern eindeutig lesbar:
+// - Eine neue Zeit ergibt einen Messwert, auch bei gleicher Temperatur. Dieselbe Zeit ergibt keinen.
+//   So gibt es keine Duplikate, und ein ausgefallenes Thermostat wirkt nicht aktuell.
+// - Ohne brauchbare Zeit: erster Wert und danach nur Änderungen, mit dem Abrufzeitpunkt.
+//   Das steht am Messwert, auch wenn er älter sein kann.
+// Den Raum liefert die API nicht:
 // - Räume werden nie geraten: Neue Sensoren bleiben ohne Raum, bis sie jemand zuordnet.
 const { readFile } = require('node:fs/promises');
 const { campusBuildingID } = require('./campus');
@@ -23,8 +25,10 @@ const MAX_PAUSE_MS = 60 * 60000;
 // Ausschnitt für die Anzeigen; alle Werte bleiben in app_vilisto_samples erhalten.
 const WINDOW_HOURS = 48;
 const WINDOW_ROWS = 6000;
-const NOTE = 'Vilisto: Zeitpunkt des Abrufs. Die API liefert keinen Messzeitpunkt.';
-const NOTE_UNCERTAIN = 'Vilisto: Zeitpunkt des Abrufs. Erster Wert oder Wert nach einer Abruflücke; er kann älter sein. Die API liefert keinen dokumentierten Messzeitpunkt.';
+const FUTURE_MS = 60000;               // Erlaubte Abweichung der Uhren.
+const NOTE_SOURCE = 'Vilisto: Zeitpunkt aus lastUpdates.time (von Vilisto nicht dokumentiert).';
+const NOTE = 'Vilisto: Zeitpunkt des Abrufs. Die API lieferte keinen brauchbaren Messzeitpunkt.';
+const NOTE_UNCERTAIN = 'Vilisto: Zeitpunkt des Abrufs. Erster Wert oder Wert nach einer Abruflücke; er kann älter sein. Die API lieferte keinen brauchbaren Messzeitpunkt.';
 const KNOWN = {
   '': ['id', 'customer_id', 'customerId', 'lastUpdates', 'configuration'],
   lastUpdates: ['temperature', 'setTemp'],
@@ -48,7 +52,7 @@ async function initVilisto(db) {
     last_seen_at TIMESTAMPTZ,
     PRIMARY KEY(building_id, customer_id, thermostat_id))`);
   await db.query('CREATE INDEX IF NOT EXISTS app_vilisto_devices_sensor ON app_vilisto_devices(sensor_id)');
-  // Nur zum Prüfen des undokumentierten Felds lastUpdates.time, nicht für Messwerte.
+  // Zuletzt verarbeitete Zeit aus lastUpdates.time; nur eine neuere ergibt einen Messwert.
   await db.query('ALTER TABLE app_vilisto_devices ADD COLUMN IF NOT EXISTS probe_time_ms BIGINT');
   // Neuesten Messwert je Sensor schnell finden (3D-Modell mit vielen Räumen, Automationen).
   await db.query("CREATE INDEX IF NOT EXISTS app_twin_measurement_sensor ON app_twin_records((data->>'sensor_id'),created_at DESC) WHERE entity='Measurement'");
@@ -253,13 +257,13 @@ function readProbeTime(value) {
 }
 
 function probeTimes(list, devices, known, previous, now) {
-  const shapes = {}, ages = [], times = new Map();
+  const shapes = {}, ages = [], seen = new Set();
   const pairs = { value_and_time: 0, value_only: 0, time_only: 0, neither: 0, ...(previous?.pairs || {}) };
   for (const item of list) {
     const id = positiveID(item?.id);
-    if (!devices.has(id) || times.has(id)) continue;
+    if (!devices.has(id) || seen.has(id)) continue;
+    seen.add(id);
     const { shape, ms } = item.lastUpdates && 'time' in item.lastUpdates ? readProbeTime(item.lastUpdates.time) : { shape: 'missing', ms: null };
-    times.set(id, ms);
     if (Object.hasOwn(shapes, shape) || Object.keys(shapes).length < 8) shapes[shape] = (shapes[shape] || 0) + 1;
     if (ms === null) continue;
     ages.push(Math.round((now - ms) / 1000));
@@ -270,7 +274,14 @@ function probeTimes(list, devices, known, previous, now) {
   }
   ages.sort((a, b) => a - b);
   const age = ages.length ? { min: ages[0], median: ages[Math.floor(ages.length / 2)], max: ages.at(-1), future: ages.filter(s => s < -60).length } : null;
-  return { times, result: { shapes, age_seconds: age, pairs } };
+  return { shapes, age_seconds: age, pairs };
+}
+
+/** Messzeitpunkt in ms, nur mit ausdrücklicher Zeitzone und nicht in der Zukunft, sonst null. */
+function sourceTime(value, now) {
+  if (typeof value !== 'string' || !/(Z|[+-]\d\d:?\d\d)$/.test(value)) return null;
+  const { ms } = readProbeTime(value);
+  return ms !== null && ms > 0 && ms <= now + FUTURE_MS ? ms : null;
 }
 
 async function ensureSensor(c, api, config, id, known) {
@@ -288,7 +299,7 @@ async function ensureSensor(c, api, config, id, known) {
 /** Speichert einen Abruf in einer Transaktion: ganz oder gar nicht. */
 async function storeReadings(db, config, list, now) {
   const { devices, skipped, extraFields } = parseThermostats(list, config.customerID);
-  const summary = { thermostats: devices.size, stored: 0, uncertain: 0, unchanged: 0, without_value: 0, skipped, display_blocked: 0, extra_fields: extraFields };
+  const summary = { thermostats: devices.size, stored: 0, source_time: 0, uncertain: 0, unchanged: 0, without_value: 0, skipped, display_blocked: 0, extra_fields: extraFields };
   const at = new Date(now).toISOString();
   const c = await db.connect();
   try {
@@ -307,8 +318,13 @@ async function storeReadings(db, config, list, now) {
       [config.buildingID, config.customerID])).rows.map(row => Number(row.thermostat_id)));
     const before = (await c.query('SELECT summary FROM app_vilisto_state WHERE building_id=$1', [config.buildingID])).rows[0];
     const probe = probeTimes(list, devices, known, before?.summary?.time_probe, now);
-    summary.time_probe = probe.result;
+    summary.time_probe = probe;
 
+    const sourceTimes = new Map();
+    for (const item of list) {
+      const id = positiveID(item?.id);
+      if (devices.has(id) && !sourceTimes.has(id)) sourceTimes.set(id, sourceTime(item.lastUpdates?.time, now));
+    }
     const assigned = new Set();
     for (const [id, value] of devices) {
       const old = known.get(id);
@@ -324,17 +340,29 @@ async function storeReadings(db, config, list, now) {
       }
       const seen = old?.last_seen_at ? Date.parse(old.last_seen_at) : NaN;
       const continuous = old && old.last_value !== null && now > seen && now - seen <= config.intervalMs * 2.5;
+      const source = sourceTimes.get(id);
+      // Eine unplausible, früher gemerkte Zukunftszeit darf neue Messwerte nicht dauerhaft blockieren.
+      const lastSource = old?.probe_time_ms != null && Number(old.probe_time_ms) <= now + FUTURE_MS ? Number(old.probe_time_ms) : null;
+      const useSource = source !== null && (!archived.has(id) || lastSource === null || source > lastSource);
+      const measuredAt = useSource ? new Date(source).toISOString() : at;
       // Auch ein früher nur gemerkter Vergleichswert wird nachgeholt, solange noch nichts gespeichert ist.
-      if (archived.has(id) && old && old.last_value !== null && Number(old.last_value) === value) summary.unchanged++;
+      const unchanged = !useSource && archived.has(id) && old && old.last_value !== null && Number(old.last_value) === value;
+      // Der Schlüssel (Thermostat, Zeitpunkt) verhindert Duplikate zusätzlich in der Datenbank.
+      const added = !unchanged && (await c.query(`INSERT INTO app_vilisto_samples(building_id,customer_id,thermostat_id,value,measured_at)
+        VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING thermostat_id`, [config.buildingID, config.customerID, id, value, measuredAt])).rows.length > 0;
+      if (!added) summary.unchanged++;
       else {
-        const uncertain = !archived.has(id) || !continuous;
+        // Geänderter Wert ohne neuere Zeit: Der Abruf ist nur ein ungefährer Zeitpunkt.
+        const uncertain = !useSource && (!archived.has(id) || !continuous || source !== null);
+        if (useSource) summary.source_time++;
         if (uncertain) summary.uncertain++;
         let twinID = null;
         try {
           twinID = (await api.Measurement.create({
             building_id: String(config.buildingID), sensor_id: sensor.id, sensor_code: sensor.sensor_code,
             ...(sensor.room_id ? { room_id: sensor.room_id } : {}),
-            metric: 'temperature', value, unit: '°C', measured_at: at, source: 'real', quality: 'ok', note: uncertain ? NOTE_UNCERTAIN : NOTE,
+            metric: 'temperature', value, unit: '°C', measured_at: measuredAt, source: 'real', quality: 'ok',
+            note: useSource ? NOTE_SOURCE : uncertain ? NOTE_UNCERTAIN : NOTE,
           })).id;
         } catch (error) {
           // Kontolimit erreicht oder Sensor von Hand umgestellt (z. B. andere Messgröße):
@@ -342,18 +370,20 @@ async function storeReadings(db, config, list, now) {
           if (!error.status) throw error;
           summary.display_blocked++;
         }
-        await c.query('INSERT INTO app_vilisto_samples(building_id,customer_id,thermostat_id,value,measured_at,twin_id) VALUES($1,$2,$3,$4,$5,$6)',
-          [config.buildingID, config.customerID, id, value, at, twinID]);
+        if (twinID) await c.query('UPDATE app_vilisto_samples SET twin_id=$5 WHERE building_id=$1 AND customer_id=$2 AND thermostat_id=$3 AND measured_at=$4',
+          [config.buildingID, config.customerID, id, measuredAt, twinID]);
         summary.stored++;
       }
       await c.query(`INSERT INTO app_vilisto_devices(building_id,customer_id,thermostat_id,sensor_id,last_value,last_seen_at) VALUES($1,$2,$3,$4,$5,$6)
         ON CONFLICT(building_id,customer_id,thermostat_id) DO UPDATE SET sensor_id=EXCLUDED.sensor_id,last_value=EXCLUDED.last_value,last_seen_at=EXCLUDED.last_seen_at`,
       [config.buildingID, config.customerID, id, sensor.id, value, at]);
+      // Nur nach einem gültigen Wert und nie rückwärts, sonst gingen Werte verloren oder kämen doppelt.
+      if (source !== null && (lastSource === null || source > lastSource)) {
+        await c.query('UPDATE app_vilisto_devices SET probe_time_ms=$4 WHERE building_id=$1 AND customer_id=$2 AND thermostat_id=$3',
+          [config.buildingID, config.customerID, id, source]);
+      }
     }
     if (config.nameLookupIDs.length) summary.lookup_names = lookupNames(list, devices, config.nameLookupIDs, assigned);
-    for (const [id, ms] of probe.times) {
-      await c.query('UPDATE app_vilisto_devices SET probe_time_ms=$4 WHERE building_id=$1 AND customer_id=$2 AND thermostat_id=$3', [config.buildingID, config.customerID, id, ms]);
-    }
     await trimDisplay(c, config.buildingID, building.user_id, now);
     await c.query(`INSERT INTO app_vilisto_state(building_id,last_attempt_at,last_success_at,next_attempt_at,failures,last_error,summary)
       VALUES($1,$2,$2,$3,0,NULL,$4) ON CONFLICT(building_id) DO UPDATE SET last_attempt_at=EXCLUDED.last_attempt_at,

@@ -105,7 +105,7 @@ test('first value is stored at once, changes are stored once and set temperature
   assert.equal((await sync(client, 60)).summary.stored, 1);
   const stored = await measurements();
   assert.deepEqual(stored.map(m => [m.value, m.measured_at]), [[21.04, new Date(T0).toISOString()], [21.5, new Date(T0 + 30 * MINUTE).toISOString()], [21.04, new Date(T0 + 60 * MINUTE).toISOString()]]);
-  assert.ok(stored.every(m => m.source === 'real' && m.unit === '°C' && /keinen (dokumentierten )?Messzeitpunkt/.test(m.note)));
+  assert.ok(stored.every(m => m.source === 'real' && m.unit === '°C' && /keinen brauchbaren Messzeitpunkt/.test(m.note)));
   assert.deepEqual(stored.map(m => /kann älter sein/.test(m.note)), [true, false, false]);
   assert.equal((await samples()).length, 3);
   assert.equal(calls.filter(c => c.target.endsWith('/auth/login')).length, 1);
@@ -268,8 +268,9 @@ test('time probe reports masked formats, ages and whether time and value change 
   const second = (await sync(client, 15)).summary;
   probe = second.time_probe;
   assert.deepEqual(probe.pairs, { value_and_time: 1, value_only: 1, time_only: 1, neither: 1 });
-  // Die Prüfung ändert nichts am Messzeitpunkt: weiterhin Abrufzeit.
-  assert.deepEqual([...new Set((await measurements()).map(m => m.measured_at))], [T0, T0 + 15 * MINUTE].map(t => new Date(t).toISOString()));
+  // Neue Zeit → Messwert mit dieser Zeit; nur geänderter Wert → Abrufzeit; nichts neu → kein Messwert.
+  assert.deepEqual([second.stored, second.source_time, second.uncertain, second.unchanged], [3, 2, 1, 1]);
+  assert.deepEqual((await measurements()).map(m => (Date.parse(m.measured_at) - T0) / MINUTE).sort((a, b) => a - b), [-5, -5, -5, -5, 10, 10, 15]);
   assert.equal((await sync(client, 30)).summary.time_probe.pairs.neither, 5);
 });
 
@@ -316,4 +317,47 @@ test('operation.name is stored only for explicitly listed thermostats without a 
   await db.query("UPDATE app_twin_records SET data=data||jsonb_build_object('room_id',$1::text) WHERE data->>'sensor_code'='VILISTO-1001'", [room.id]);
   assert.deepEqual((await syncVilisto(db, client, { env: lookup, now: T0 + 30 * MINUTE })).summary.lookup_names, { 1003: '' });
   assert.equal((await request('/admin/vilisto', 'GET', undefined, outsider.token)).status, 403);
+});
+
+test('measurement time: original time, no repeats, offline devices stay old, invalid times fall back', async () => {
+  const client = createClient(fetchMock);
+  const at = (id, temperature, time) => thermostat(id, temperature, { lastUpdates: { temperature, time } });
+  const iso = minutes => new Date(T0 + minutes * MINUTE).toISOString();
+  const offline = iso(-18 * 60);
+  // Gleiche Zeitangabe mit Zeitzone +01:00 statt Z und sechs Nachkommastellen wie bei Vilisto.
+  const local = new Date(T0 - 2 * MINUTE + 3600000).toISOString().replace('Z', '456+01:00');
+  values = [at(1, 20, local), at(2, 20, offline), at(3, 20, iso(5)), at(4, 20, iso(-1).replace('Z', '')), at(5, 20, 1796000000)];
+  let { summary } = await sync(client, 0);
+  assert.deepEqual([summary.stored, summary.source_time, summary.uncertain], [5, 2, 3]);
+  const first = Object.fromEntries((await measurements()).map(m => [m.sensor_code, m]));
+  assert.deepEqual([first['VILISTO-1'].measured_at, first['VILISTO-2'].measured_at], [iso(-2), offline]);
+  assert.match(first['VILISTO-1'].note, /lastUpdates\.time/);
+  for (const id of [3, 4, 5]) assert.deepEqual([first[`VILISTO-${id}`].measured_at, /kann älter sein/.test(first[`VILISTO-${id}`].note)], [iso(0), true]);
+  // Gleiche Temperatur mit neuer Zeit zählt, das ausgefallene Gerät bekommt keinen neuen Wert.
+  values = [at(1, 20, iso(14)), at(2, 20, offline)];
+  ({ summary } = await sync(client, 15));
+  assert.deepEqual([summary.stored, summary.source_time, summary.unchanged], [1, 1, 1]);
+  assert.equal((await measurements()).filter(m => m.sensor_code === 'VILISTO-2').length, 1);
+  // Zeit läuft rückwärts und kehrt zurück: kein doppelter Wert.
+  values = [at(1, 20, iso(3))]; assert.equal((await sync(client, 30)).summary.unchanged, 1);
+  values = [at(1, 20, iso(14))]; assert.equal((await sync(client, 45)).summary.unchanged, 1);
+  // Ein ungültiger Wert verbraucht seine Zeit nicht.
+  values = [at(1, null, iso(59))]; await sync(client, 60);
+  values = [at(1, 21, iso(59))];
+  assert.equal((await sync(client, 75)).summary.source_time, 1);
+  assert.equal((await measurements()).at(-1).measured_at, iso(59));
+});
+
+test('switching to the original time does not repeat readings stored with the fetch time', async () => {
+  const client = createClient(fetchMock);
+  const at = (temperature, minutes) => thermostat(1, temperature, { lastUpdates: { temperature, time: new Date(T0 + minutes * MINUTE).toISOString() } });
+  values = [at(20, -1)]; await sync(client, 0);
+  // Stand der vorherigen Version: Messwert mit Abrufzeit, Zeit aus lastUpdates.time nur gemerkt.
+  await db.query('UPDATE app_vilisto_samples SET measured_at=$1', [new Date(T0).toISOString()]);
+  assert.equal((await sync(client, 15)).summary.unchanged, 1);
+  assert.equal((await samples()).length, 1);
+  values = [at(20, 29)]; assert.equal((await sync(client, 30)).summary.source_time, 1);
+  // Eine früher gemerkte Zukunftszeit blockiert nichts.
+  await db.query('UPDATE app_vilisto_devices SET probe_time_ms=$1', [T0 + 999 * MINUTE]);
+  values = [at(20, 44)]; assert.equal((await sync(client, 45)).summary.source_time, 1);
 });

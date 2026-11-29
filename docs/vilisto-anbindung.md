@@ -20,8 +20,9 @@ Die Schreib-Endpunkte (`…/settings`, `…/settings/unset`) sind nicht eingebau
 
 - Abruf alle 15 Minuten (einstellbar: 5–60). Üblich ist eine Anfrage, mit neuer Anmeldung zwei, höchstens drei.
 - Jedes Thermostat wird ein Sensor `VILISTO-<ID>` für Temperatur. Die Solltemperatur wird nicht als Messwert gespeichert.
-- Der erste Wert je Thermostat wird sofort gespeichert, danach nur **Wertänderungen**. `measured_at` ist der **Abrufzeitpunkt**. Der erste Wert und Änderungen nach einer Lücke von mehr als dem 2,5-Fachen des Abstands können älter sein; das steht in der Notiz am Messwert, in den Anzeigen aber nicht. `summary.uncertain` zählt sie.
-- Bleibt ein Wert gleich, entsteht kein neuer Eintrag. Nach 24 Stunden zeigt die Web-App ihn als veraltet, die iPhone-Raumkarte sowie 3D-Popup und „Smart Home“ nach zwei Stunden. Der letzte Wert bleibt überall sichtbar.
+- `measured_at` ist die Zeit aus **`lastUpdates.time`**, wenn sie eine Zeitzone hat und nicht mehr als 60 Sekunden in der Zukunft liegt. Eine neuere Zeit ergibt einen Messwert, auch bei gleicher Temperatur. Dieselbe oder eine ältere Zeit ergibt bei gleicher Temperatur keinen. Vilisto dokumentiert das Feld nicht. Grundlage ist ein Vergleich von zwei Abrufen am 29.11.2026: Bei 162 von 171 Geräten änderten sich Wert und Zeit, bei 8 nur die Zeit, bei keinem nur der Wert. Ob das Feld genau die Messung oder den letzten Kontakt angibt, muss Vilisto noch bestätigen.
+- Ohne brauchbare Zeit werden der erste Wert und danach nur Änderungen mit dem **Abrufzeitpunkt** gespeichert. Das gilt auch für Änderungen ohne neuere Zeit. In der Notiz am Messwert steht, woher der Zeitpunkt stammt und ob der Wert älter sein kann; die Anzeigen zeigen die Notiz nicht. `summary.source_time` und `summary.uncertain` zählen diese Fälle. Vor dieser Umstellung gespeicherte Werte behalten ihren Abrufzeitpunkt.
+- Ohne neuen Messwert zeigt die Web-App den letzten nach 24 Stunden als veraltet, die iPhone-Raumkarte sowie 3D-Popup und „Smart Home“ nach zwei Stunden. Der letzte Wert bleibt überall sichtbar.
 - Vollständiges Archiv der gespeicherten Änderungen: `app_vilisto_samples`. Die Anzeigen nutzen `Measurement`-Datensätze der letzten 48 Stunden, höchstens etwa 6.000, weil ein Konto auf 20.000 Datensätze begrenzt ist. Der neueste Wert je Thermostat bleibt immer erhalten. Das Archiv wird nicht automatisch gelöscht.
 - Bei einem Ausfall bleiben alle Werte erhalten. Die Pausen werden bis auf eine Stunde verlängert, nach abgelehnter Anmeldung sind es mindestens 30 Minuten. `Retry-After` wird bis 24 Stunden beachtet. Pausen gelten auch nach einem Neustart.
 - Der Fühler sitzt im Thermostat. Ob Vilisto auf Raumtemperatur umrechnet, sagt die Doku nicht.
@@ -72,7 +73,7 @@ Administratorkonten sehen unter `GET /api/v1/admin/vilisto`, ob die Anbindung be
 
 `VILISTO_NAME_LOOKUP_IDS` (kommagetrennte Thermostat-IDs, höchstens 20, normalerweise leer) gibt einzelne Geräte zum Auslesen von `operation.name` frei. Der Name steht in `summary.lookup_names`, solange das Gerät keinen Raum hat. Er wird nicht für die automatische Zuordnung verwendet. Bei allen anderen Geräten wird er nicht gespeichert. Nach der Zuordnung die Einstellung wieder leeren und den API-Container neu anlegen.
 
-`summary.time_probe` prüft das undokumentierte Feld `lastUpdates.time`: Formate als Muster (Ziffern werden zu `9`), Alter in Sekunden und in `pairs`, ob sich Wert und Zeit zwischen zwei Abrufen gemeinsam ändern. Zeiten ohne Zeitzone werden dabei nur versuchsweise als UTC gelesen. Auf gespeicherte Messwerte hat die Prüfung keinen Einfluss.
+`summary.time_probe` prüft das undokumentierte Feld `lastUpdates.time`: Formate als Muster (Ziffern werden zu `9`), Alter in Sekunden und in `pairs`, ob sich Wert und Zeit zwischen zwei Abrufen gemeinsam ändern. Zeiten ohne Zeitzone werden dabei nur versuchsweise als UTC gelesen. Der Vergleich dient nur der Kontrolle.
 
 | Fehler | Bedeutung |
 |---|---|
