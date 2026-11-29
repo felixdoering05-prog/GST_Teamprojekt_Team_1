@@ -98,6 +98,7 @@ async function loadConfig(options = {}) {
   const minutes = Number(env.VILISTO_INTERVAL_MINUTES || 15);
   const config = {
     ready: true, base, customerID, buildingID: Number(buildingID),
+    nameLookupIDs: (env.VILISTO_NAME_LOOKUP_IDS || '').split(',').map(id => positiveID(id.trim())).filter(Boolean).slice(0, 20),
     intervalMs: (Number.isInteger(minutes) && minutes >= 5 && minutes <= 60 ? minutes : 15) * 60000,
   };
   try {
@@ -222,6 +223,18 @@ function parseThermostats(list, customerID) {
   return { devices, skipped, extraFields: [...extra].sort() };
 }
 
+/** operation.name nur für ausdrücklich freigegebene Thermostate ohne Raum, damit sie sich zuordnen lassen. */
+function lookupNames(list, devices, wanted, assigned) {
+  const names = {};
+  for (const item of list) {
+    const id = positiveID(item?.id);
+    if (!id || !devices.has(id) || !wanted.includes(id) || assigned.has(id) || Object.hasOwn(names, id)) continue;
+    const name = item.operation?.name;
+    names[id] = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) : '';
+  }
+  return names;
+}
+
 /**
  * Prüft das undokumentierte Feld lastUpdates.time, ohne Inhalte auszugeben: Muster statt Wert.
  * Zeiten ohne Zeitzone werden nur hier versuchsweise als UTC gelesen; das Alter zeigt eine Abweichung.
@@ -296,9 +309,11 @@ async function storeReadings(db, config, list, now) {
     const probe = probeTimes(list, devices, known, before?.summary?.time_probe, now);
     summary.time_probe = probe.result;
 
+    const assigned = new Set();
     for (const [id, value] of devices) {
       const old = known.get(id);
       const sensor = await ensureSensor(c, api, config, id, old);
+      if (sensor.room_id) assigned.add(id);
       if (value === null) {
         // Kein gültiger Wert: nichts speichern und den Vergleichswert nicht auffrischen.
         summary.without_value++;
@@ -335,6 +350,7 @@ async function storeReadings(db, config, list, now) {
         ON CONFLICT(building_id,customer_id,thermostat_id) DO UPDATE SET sensor_id=EXCLUDED.sensor_id,last_value=EXCLUDED.last_value,last_seen_at=EXCLUDED.last_seen_at`,
       [config.buildingID, config.customerID, id, sensor.id, value, at]);
     }
+    if (config.nameLookupIDs.length) summary.lookup_names = lookupNames(list, devices, config.nameLookupIDs, assigned);
     for (const [id, ms] of probe.times) {
       await c.query('UPDATE app_vilisto_devices SET probe_time_ms=$4 WHERE building_id=$1 AND customer_id=$2 AND thermostat_id=$3', [config.buildingID, config.customerID, id, ms]);
     }

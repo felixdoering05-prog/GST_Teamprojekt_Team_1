@@ -70,6 +70,8 @@ Die Telemetrie-Schnittstelle (u. a. iPhone-Dashboard) zeigt höchstens 100 Senso
 
 Administratorkonten sehen unter `GET /api/v1/admin/vilisto`, ob die Anbindung bereit ist, dazu letzten Erfolg und Fehler, die zuletzt gelesenen Werte und wie viele Thermostate keinen Raum haben. `summary.extra_fields` nennt Felder, die Vilisto zusätzlich zur Doku sendet, bei Objekten auch deren direkte Unterfelder, nur mit Namen. Taucht dort ein Messzeitpunkt oder Raum auf, lässt sich die Anbindung nach Klärung mit Vilisto erweitern.
 
+`VILISTO_NAME_LOOKUP_IDS` (kommagetrennte Thermostat-IDs, höchstens 20, normalerweise leer) gibt einzelne Geräte zum Auslesen von `operation.name` frei. Der Name steht in `summary.lookup_names`, solange das Gerät keinen Raum hat. Er wird nicht für die automatische Zuordnung verwendet. Bei allen anderen Geräten wird er nicht gespeichert. Nach der Zuordnung die Einstellung wieder leeren und den API-Container neu anlegen.
+
 `summary.time_probe` prüft das undokumentierte Feld `lastUpdates.time`: Formate als Muster (Ziffern werden zu `9`), Alter in Sekunden und in `pairs`, ob sich Wert und Zeit zwischen zwei Abrufen gemeinsam ändern. Zeiten ohne Zeitzone werden dabei nur versuchsweise als UTC gelesen. Auf gespeicherte Messwerte hat die Prüfung keinen Einfluss.
 
 | Fehler | Bedeutung |
