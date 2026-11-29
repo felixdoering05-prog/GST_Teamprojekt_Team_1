@@ -3,7 +3,7 @@ import { Mail, RefreshCw } from 'lucide-react';
 import { request } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 
-export default function BuildingInvitations({ onBuildingsChanged }) {
+export default function BuildingInvitations() {
   const cache = useQueryClient();
   const contacts = useQuery({ queryKey: ['contacts'], queryFn: () => request('/contacts'), refetchOnWindowFocus: true });
   const invitations = useQuery({ queryKey: ['building-invitations'], queryFn: () => request('/building-invitations'), refetchOnWindowFocus: true });
@@ -14,7 +14,12 @@ export default function BuildingInvitations({ onBuildingsChanged }) {
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['contacts'] }),
         cache.invalidateQueries({ queryKey: ['building-invitations'] }),
-        buildingChanged && onBuildingsChanged(),
+        ...(buildingChanged ? [
+          cache.invalidateQueries({ queryKey: ['account-buildings'] }),
+          cache.invalidateQueries({ queryKey: ['teams'] }),
+          cache.invalidateQueries({ queryKey: ['building-navigation'] }),
+          cache.invalidateQueries({ queryKey: ['team-members'] }),
+        ] : []),
       ]);
     },
   });

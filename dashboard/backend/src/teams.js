@@ -71,7 +71,12 @@ function teamScopeMiddleware(db){
  return async(req,res,next)=>{
   try{
    const path=req.path.split('/').filter(Boolean);
-   if(path[0]==='teams'||path[0]==='auth'){req.teamScope=null;return next();}
+   const respondsToInvitation=req.method==='POST'&&path.length===3&&path[0]==='buildings'&&path[2]==='invitation';
+   // The collaboration routes verify the recipient using the signed-in account.
+   if(['teams','auth','contacts','building-invitations'].includes(path[0])||respondsToInvitation){
+    req.teamScope=null;
+    return next();
+   }
    const raw=req.get('X-D21-Team');
    if(!raw){req.teamScope=null;return next();}
    if(!idOK(raw))return res.status(400).json({error:'Ungültige Team-Auswahl.'});

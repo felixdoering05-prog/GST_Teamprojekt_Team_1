@@ -30,9 +30,28 @@ test('owner invites confirmed contacts; invitation alone grants no access',async
  assert.equal((await request(alice,`/buildings/${building.id}/members`,'POST',{user_id:String(bob.id)})).status,200);
  for(const suffix of ['messages','documents','structure'])assert.equal((await request(bob,`/buildings/${building.id}/${suffix}`)).status,404);
  assert.deepEqual((await request(bob,'/buildings')).body,[]);
- assert.equal((await request(bob,'/building-invitations')).body[0].name,'D21');
- assert.equal((await request(bob,`/buildings/${building.id}/invitation`,'POST',{action:'accept'})).status,200);
+ const ownTeam=(await request(bob,'/teams')).body[0];
+ const teamHeaders={'X-D21-Team':String(ownTeam.id)};
+ const path=`/buildings/${building.id}/invitation`;
+ assert.equal((await request(bob,'/building-invitations','GET',undefined,teamHeaders)).body[0].name,'D21');
+ assert.equal((await request(eve,path,'POST',{action:'accept'},teamHeaders)).status,404);
+ assert.equal((await request(bob,path,'POST',{action:'accept'},teamHeaders)).status,200);
+ assert.deepEqual((await request(bob,'/building-invitations')).body,[]);
  assert.equal((await request(bob,'/buildings')).body[0].is_owner,false);
+ const invitedTeam=(await request(bob,'/teams')).body.find(team=>team.id===building.team_id);
+ assert.ok(invitedTeam?.buildings.some(item=>item.id===building.id));
+});
+test('a stale team selection does not block the account inbox',async()=>{
+ const staleTeam={'X-D21-Team':'2147483647'};
+ assert.equal((await request(alice,'/contacts','POST',{email:'eve@example.test'})).status,200);
+ const pending=(await request(eve,'/contacts')).body.find(item=>item.user_id===alice.id);
+ const path=`/contacts/${pending.id}/accept`;
+ assert.equal((await request(alice,path,'POST',undefined,staleTeam)).status,404);
+ assert.equal((await request(eve,path,'POST',undefined,staleTeam)).status,200);
+ const contacts=await request(eve,'/contacts','GET',undefined,staleTeam);
+ assert.equal(contacts.body.find(item=>item.id===pending.id).status,'accepted');
+ assert.deepEqual(await request(eve,'/building-invitations','GET',undefined,staleTeam),{status:200,body:[]});
+ assert.equal((await request(eve,'/buildings','GET',undefined,staleTeam)).status,404);
 });
 test('accepted members can see project rooms and floors without other buildings or private notes',async()=>{
  const path=`/buildings/${building.id}/structure`;

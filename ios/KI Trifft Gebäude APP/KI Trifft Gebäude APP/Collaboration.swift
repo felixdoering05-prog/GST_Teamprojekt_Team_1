@@ -2,7 +2,7 @@ import SwiftUI
 import Combine
 
 struct ProjectContact: Decodable, Identifiable {
-    let id: Int; let user_id: Int; let name: String; let status: String
+    let id: Int; let user_id: Int; let name: String; var status: String
 }
 struct BuildingInvitation: Decodable, Identifiable {
     let id: Int; let name: String; let address: String; let owner_name: String
@@ -30,25 +30,77 @@ func projectDate(_ value: String) -> String {
     @Published var invitations: [BuildingInvitation] = []
     @Published var notices: [ProjectNotice] = []
     @Published var problem: String?
-    @Published var loading = false
-    @Published var acting = false
+    @Published private(set) var acting = false
+    private var reloadID: UUID?
     var unread: Int { notices.filter { $0.read_at == nil }.count }
+
     func reload(_ account: AccountModel) async {
-        guard !loading, account.user != nil else { return }
-        loading = true; defer { loading = false }
+        guard reloadID == nil, !acting, let userID = account.user?.id else { return }
+        let id = UUID()
+        reloadID = id
+        defer { if reloadID == id { reloadID = nil } }
         do {
             async let c: [ProjectContact] = account.request("contacts")
             async let i: [BuildingInvitation] = account.request("building-invitations")
             async let n: [ProjectNotice] = account.request("notifications")
             let result = try await (c, i, n)
+            guard reloadID == id, account.user?.id == userID, !Task.isCancelled else { return }
             contacts = result.0; invitations = result.1; notices = result.2; problem = nil
             AutomationAlerts.deliver(result.2)
-        } catch { problem = error.localizedDescription }
+        } catch {
+            guard reloadID == id, account.user?.id == userID, !Task.isCancelled else { return }
+            problem = error.localizedDescription
+        }
     }
-    func act(_ account: AccountModel, path: String, method: String = "POST", body: [String: String]? = nil) async -> Bool {
-        guard !acting else { return false }; acting = true; defer { acting = false }
-        do { let _: LogoutResult = try await account.request(path, method: method, body: body); await reload(account); return true }
-        catch { problem = error.localizedDescription; return false }
+
+    func acceptContact(_ contact: ProjectContact, account: AccountModel) async {
+        await act(account, path: "contacts/\(contact.id)/accept") {
+            if let index = contacts.firstIndex(where: { $0.id == contact.id }) {
+                contacts[index].status = "accepted"
+            }
+        }
+    }
+
+    func removeContact(_ contact: ProjectContact, account: AccountModel) async {
+        await act(account, path: "contacts/\(contact.id)", method: "DELETE") {
+            contacts.removeAll { $0.id == contact.id }
+        }
+    }
+
+    func respond(to invitation: BuildingInvitation, accept: Bool, account: AccountModel, onAccepted: () async -> Void = {}) async {
+        await act(account, path: "buildings/\(invitation.id)/invitation", body: ["action": accept ? "accept" : "decline"]) {
+            invitations.removeAll { $0.id == invitation.id }
+            if accept { await onAccepted() }
+        }
+    }
+
+    func markRead(_ notice: ProjectNotice, account: AccountModel) async {
+        guard notice.read_at == nil else { return }
+        do {
+            let _: LogoutResult = try await account.request("notifications/\(notice.id)/read", method: "POST")
+            if !acting {
+                reloadID = nil
+                await reload(account)
+            }
+        } catch {
+            if !acting { problem = error.localizedDescription }
+        }
+    }
+
+    private func act(_ account: AccountModel, path: String, method: String = "POST", body: [String: String]? = nil, update: () async -> Void) async {
+        guard !acting else { return }
+        acting = true
+        // A poll started before this action can still contain the pending request.
+        reloadID = nil
+        defer { acting = false }
+        do {
+            let _: LogoutResult = try await account.request(path, method: method, body: body)
+            problem = nil
+            await update()
+            Task { await reload(account) }
+        } catch {
+            problem = error.localizedDescription
+        }
     }
 }
 struct ContactInitials: View {
@@ -136,7 +188,7 @@ struct ContactsView: View {
         .refreshable { await social.reload(account) }
         .sheet(isPresented: $adding) { AddContactSheet(account: account, social: social) }
         .confirmationDialog("Kontakt entfernen?", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
-            Button("Entfernen", role: .destructive) { if let contact = removal { Task { _ = await social.act(account, path: "contacts/\(contact.id)", method: "DELETE") } }; removal = nil }
+            Button("Entfernen", role: .destructive) { if let contact = removal { Task { await social.removeContact(contact, account: account) } }; removal = nil }
         } message: { Text("Bestehende Gebäudefreigaben bleiben bestehen. Diese verwaltest du im jeweiligen Gebäude.") }
     }
     private var header: some View {
@@ -177,10 +229,10 @@ struct ContactsView: View {
                 Text("möchte sich mit dir verbinden").font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button { Task { _ = await social.act(account, path: "contacts/\(contact.id)", method: "DELETE") } } label: {
+            Button { Task { await social.removeContact(contact, account: account) } } label: {
                 Image(systemName: "xmark").font(.subheadline.weight(.bold)).frame(width: 38, height: 38).background(Color(uiColor: .tertiarySystemFill), in: Circle())
             }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Anfrage von \(contact.name) ablehnen")
-            Button { Task { _ = await social.act(account, path: "contacts/\(contact.id)/accept") } } label: {
+            Button { Task { await social.acceptContact(contact, account: account) } } label: {
                 Image(systemName: "checkmark").font(.subheadline.weight(.bold)).frame(width: 38, height: 38).background(d21Accent, in: Circle()).foregroundStyle(.white)
             }.buttonStyle(.plain).accessibilityLabel("Anfrage von \(contact.name) annehmen")
         }.padding(14).d21Card(cornerRadius: 20).disabled(social.acting)
@@ -226,6 +278,7 @@ struct NotificationsView: View {
     @ObservedObject var account: AccountModel
     @ObservedObject var social: CollaborationModel
     var openContacts: () -> Void
+    var invitationAccepted: (Int) async -> Void
     var body: some View {
         List {
             if let problem = social.problem { Section { Text(problem).foregroundStyle(.red); Button("Erneut versuchen") { Task { await social.reload(account) } } } }
@@ -235,8 +288,14 @@ struct NotificationsView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text(invitation.name).font(.headline); Text("Von \(invitation.owner_name)").foregroundStyle(.secondary)
                             HStack {
-                                Button("Beitreten") { Task { if await social.act(account, path: "buildings/\(invitation.id)/invitation", body: ["action":"accept"]) { await account.loadBuildings() } } }.buttonStyle(.borderedProminent)
-                                Button("Ablehnen") { Task { _ = await social.act(account, path: "buildings/\(invitation.id)/invitation", body: ["action":"decline"]) } }.buttonStyle(.bordered)
+                                Button("Beitreten") {
+                                    Task {
+                                        await social.respond(to: invitation, accept: true, account: account) {
+                                            await invitationAccepted(invitation.id)
+                                        }
+                                    }
+                                }.buttonStyle(.borderedProminent)
+                                Button("Ablehnen") { Task { await social.respond(to: invitation, accept: false, account: account) } }.buttonStyle(.bordered)
                             }.disabled(social.acting)
                         }.padding(.vertical, 4)
                     }
@@ -268,7 +327,7 @@ struct NotificationsView: View {
             if notice.read_at == nil { Circle().fill(d21Accent).frame(width: 8, height: 8).accessibilityLabel("Ungelesen") }
         }.padding(.vertical, 5)
     }
-    private func markRead(_ notice: ProjectNotice) { guard notice.read_at == nil else { return }; Task { _ = await social.act(account, path: "notifications/\(notice.id)/read") } }
+    private func markRead(_ notice: ProjectNotice) { Task { await social.markRead(notice, account: account) } }
 }
 struct BuildingDetailView: View {
     let building: Building
@@ -627,11 +686,18 @@ struct UIPreferences: Decodable {
 struct TeamInboxView:View {
     @ObservedObject var account:AccountModel
     @ObservedObject var social:CollaborationModel
+    var invitationAccepted: (Int) async -> Void
     @State private var section="Teams"
     var body:some View {
         VStack(spacing:0) {
             Picker("Team",selection:$section){Text("Teams").tag("Teams");Text("Kontakte").tag("Kontakte");Text("Postfach").tag("Mitteilungen")}.pickerStyle(.segmented).padding()
-            if section=="Teams" {NativeTeamsEntry(account:account)} else if section=="Kontakte" {ContactsView(account:account,social:social)} else {NotificationsView(account:account,social:social,openContacts:{section="Kontakte"})}
+            if section == "Teams" {
+                NativeTeamsEntry(account: account)
+            } else if section == "Kontakte" {
+                ContactsView(account: account, social: social)
+            } else {
+                NotificationsView(account: account, social: social, openContacts: { section = "Kontakte" }, invitationAccepted: invitationAccepted)
+            }
         }.navigationTitle("Team")
     }
 }
