@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 29. November 2026 – Doppelte Modellräume zeigen dieselben Werte
+
+- Enthält ein IFC denselben Raum zweimal mit gleicher Nummer, Lage und gleichen Außenmaßen, zeigen beide Einträge im 3D-Modell und unter „Smart Home“ dieselben Sensorwerte. Räume an anderer Stelle oder mit nicht lesbarer Form bleiben getrennt. IFC und Zuordnungen werden nicht geändert.
+
 ## 29. November 2026 – Vilisto-Thermostate für D21 (nur lesend)
 
 - Der Server kann Temperaturen der Vilisto-Thermostate direkt abrufen, ohne Home Assistant. Ohne Zugangsdatei bleibt die Anbindung aus. Thermostate werden nicht gesteuert.

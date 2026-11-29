@@ -285,3 +285,19 @@ test('values fetched before this fix are stored at the next fetch even when unch
   assert.equal((await sync(client, 30)).summary.unchanged, 2);
   assert.equal((await measurements()).length, 2);
 });
+
+test('both coincident copies of a room show the same value, a different room with the same number does not', async () => {
+  const { model } = require('./fixtures/duplicate-rooms');
+  const { content, spaces: [first, copy, store] } = model([
+    { number: '205', guid: 'b'.repeat(22) }, { number: '205', guid: 'c'.repeat(22) }, { number: '205', guid: 'd'.repeat(22), at: [20, 0, 0] },
+  ]);
+  const doc = (await db.query("INSERT INTO app_documents(building_id,name,mime_type,size,content) VALUES($1,'Doppelt.ifc','application/x-step',$2,$3) RETURNING id", [building.id, content.length, content])).rows[0].id;
+  const client = createClient(fetchMock), start = Date.now() - 20 * MINUTE;
+  values = [[1001, 21.5]];
+  await syncVilisto(db, client, { env, now: start });
+  const sensor = (await sensors())[0];
+  assert.equal((await request(`/documents/${doc}/sensor-placement/${sensor.id}`, 'PUT', { space_id: first })).status, 200);
+  const rooms = (await request(`/documents/${doc}/sensor-overlay`)).data.rooms;
+  assert.deepEqual(rooms.map(r => [r.space_id, r.values[0].value, r.readings.length]), [[first, 21.5, 1], [copy, 21.5, 1]]);
+  assert.equal(rooms.some(r => r.space_id === store), false);
+});
