@@ -26,6 +26,7 @@ services:
       VILISTO_BASE_URL: ${VILISTO_BASE_URL:-}
       VILISTO_CUSTOMER_ID: ${VILISTO_CUSTOMER_ID:-}
       VILISTO_INTERVAL_MINUTES: ${VILISTO_INTERVAL_MINUTES:-15}
+      VILISTO_NAME_LOOKUP_IDS: ${VILISTO_NAME_LOOKUP_IDS:-}
       VILISTO_CREDENTIALS_FILE: /run/d21-vilisto/credentials.json
       D21_HOMEASSISTANT_CONFIG_FILE: /run/d21-homeassistant/config.json
       D21_HOMEASSISTANT_TOKEN_FILE: /run/d21-homeassistant/access-token

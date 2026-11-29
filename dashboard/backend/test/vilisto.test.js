@@ -301,3 +301,19 @@ test('both coincident copies of a room show the same value, a different room wit
   assert.deepEqual(rooms.map(r => [r.space_id, r.values[0].value, r.readings.length]), [[first, 21.5, 1], [copy, 21.5, 1]]);
   assert.equal(rooms.some(r => r.space_id === store), false);
 });
+
+test('operation.name is stored only for explicitly listed thermostats without a room', async () => {
+  const client = createClient(fetchMock);
+  const named = (id, name) => thermostat(id, 20, { operation: { name, floorplan_x: 1 } });
+  values = [named(1001, 'D21 - 1.OG\n - Raum 101'), named(1002, 'Nicht freigegeben'), named(1003, 5), named(1004, 'Schon zugeordnet')];
+  assert.equal('lookup_names' in (await sync(client, 0)).summary, false);
+  await db.query("UPDATE app_twin_records SET data=data||jsonb_build_object('room_id',$1::text) WHERE data->>'sensor_code'='VILISTO-1004'", [room.id]);
+  const lookup = { ...env, VILISTO_NAME_LOOKUP_IDS: '1001, 1003,1004,abc' };
+  const { summary } = await syncVilisto(db, client, { env: lookup, now: T0 + 15 * MINUTE });
+  assert.deepEqual(summary.lookup_names, { 1001: 'D21 - 1.OG  - Raum 101', 1003: '' });
+  assert.equal(/Nicht freigegeben|Schon zugeordnet/.test(JSON.stringify([await state(), await sensors(), await measurements()])), false);
+  assert.equal((await sensors()).filter(s => s.data.room_id).length, 1);
+  await db.query("UPDATE app_twin_records SET data=data||jsonb_build_object('room_id',$1::text) WHERE data->>'sensor_code'='VILISTO-1001'", [room.id]);
+  assert.deepEqual((await syncVilisto(db, client, { env: lookup, now: T0 + 30 * MINUTE })).summary.lookup_names, { 1003: '' });
+  assert.equal((await request('/admin/vilisto', 'GET', undefined, outsider.token)).status, 403);
+});
