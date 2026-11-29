@@ -56,3 +56,5 @@ RADAR-003: [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11
 [28.11.2026 17:02 · Wetter und Gebäude-KI: keine neue Empfehlung](berichte/2026-11-28-1702.md) – RADAR-003 und bewusst ausgelösten Wetterabruf abgeglichen; kein neuer Eintrag.
 
 [29.11.2026 09:08 · Matter und SwiftUI: keine neue Empfehlung](berichte/2026-11-29-0908.md) – Controller-Voraussetzungen geprüft, RADAR-012 unverändert.
+
+[29.11.2026 16:55 · BCF und BIMCraft: keine neue Empfehlung](berichte/2026-11-29-1655.md) – RADAR-005 und RADAR-011 weiterführen.
