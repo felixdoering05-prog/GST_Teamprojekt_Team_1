@@ -205,7 +205,14 @@ function parseThermostats(list, customerID) {
       const object = group ? item[group] : item;
       if (!object || typeof object !== 'object') continue;
       for (const key of Object.keys(object)) {
-        if (!known.includes(key) && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(key) && extra.size < 40) extra.add(group ? `${group}.${key}` : key);
+        if (known.includes(key)) continue;
+        const name = group ? `${group}.${key}` : key;
+        // Bei unbekannten Objekten auch die Namen der Unterfelder, z. B. um Luftfeuchte zu erkennen.
+        const nested = Array.isArray(object[key]) ? object[key][0] : object[key];
+        const names = nested && typeof nested === 'object' ? Object.keys(nested).map(child => `${name}.${child}`) : [];
+        for (const field of [name, ...names]) {
+          if (/^[A-Za-z][A-Za-z0-9_]{0,39}(\.[A-Za-z][A-Za-z0-9_]{0,39}){0,2}$/.test(field) && extra.size < 40) extra.add(field);
+        }
       }
     }
     const value = item.lastUpdates?.temperature;

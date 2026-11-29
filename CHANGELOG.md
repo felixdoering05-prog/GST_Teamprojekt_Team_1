@@ -3,6 +3,7 @@
 ## 29. November 2026 – Doppelte Modellräume zeigen dieselben Werte
 
 - Enthält ein IFC denselben Raum zweimal mit gleicher Nummer, Lage und gleichen Außenmaßen, zeigen beide Einträge im 3D-Modell und unter „Smart Home“ dieselben Sensorwerte. Räume an anderer Stelle oder mit nicht lesbarer Form bleiben getrennt. IFC und Zuordnungen werden nicht geändert.
+- „Neue Sensoren zuordnen“ über dem Modell ist jetzt eingeklappt und zeigt die Anzahl der offenen Sensoren.
 
 ## 29. November 2026 – Vilisto-Thermostate für D21 (nur lesend)
 

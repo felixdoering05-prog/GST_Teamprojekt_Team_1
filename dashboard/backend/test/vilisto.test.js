@@ -130,11 +130,11 @@ test('after an outage nothing is deleted and a changed value is marked as possib
 test('invalid, foreign and duplicate thermostats are skipped; missing values are never stored', async () => {
   const parsed = parseThermostats([thermostat(1, 20), thermostat(1, 30), thermostat(2, 99), thermostat(3, null), thermostat(4, '21'),
     { ...thermostat(5, 20), customerId: 7 }, { ...thermostat(6, 20), customerId: undefined, customer_id: CUSTOMER }, { id: 'x' }, null,
-    thermostat(7, 20, { roomName: 'privat', lastUpdates: { temperature: 20, measuredAt: 1 } })], CUSTOMER);
+    thermostat(7, 20, { roomName: 'privat', operation: { humidity: 'geheim', 'nicht erlaubt': 1 }, lastUpdates: { temperature: 20, measuredAt: 1 } })], CUSTOMER);
   assert.deepEqual([...parsed.devices], [[1, 20], [2, null], [3, null], [4, null], [6, 20], [7, 20]]);
   assert.equal(parsed.skipped, 4);
-  assert.deepEqual(parsed.extraFields, ['lastUpdates.measuredAt', 'roomName']);
-  assert.equal(JSON.stringify(parsed.extraFields).includes('privat'), false);
+  assert.deepEqual(parsed.extraFields, ['lastUpdates.measuredAt', 'operation', 'operation.humidity', 'roomName']);
+  assert.equal(/privat|geheim|erlaubt/.test(JSON.stringify(parsed.extraFields)), false);
   const client = createClient(fetchMock);
   await sync(client, 0);
   for (const minutes of [15, 30, 45]) { values = [[1001, null]]; assert.equal((await sync(client, minutes)).summary.without_value, 1); }
