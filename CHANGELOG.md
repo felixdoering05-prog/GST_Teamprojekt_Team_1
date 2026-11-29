@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 29. November 2026 – Vilisto mit Zeitangabe der Geräte
+
+- Vilisto-Messwerte verwenden jetzt die Zeit aus `lastUpdates.time` statt der Abrufzeit, wenn sie eindeutig lesbar ist. Ausgefallene Thermostate wirken dadurch bei neuen Werten nicht mehr aktuell. Vilisto muss die genaue Bedeutung des Felds noch bestätigen. Bereits gespeicherte Werte bleiben unverändert.
+
 ## 29. November 2026 – Doppelte Modellräume zeigen dieselben Werte
 
 - Enthält ein IFC denselben Raum zweimal mit gleicher Nummer, Lage und gleichen Außenmaßen, zeigen beide Einträge im 3D-Modell und unter „Smart Home“ dieselben Sensorwerte. Räume an anderer Stelle oder mit nicht lesbarer Form bleiben getrennt. IFC und Zuordnungen werden nicht geändert.
