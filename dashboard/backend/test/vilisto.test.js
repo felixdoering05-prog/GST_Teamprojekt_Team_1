@@ -7,7 +7,7 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { initAccounts, accountRouter } = require('../src/accounts');
 const { service } = require('../src/twin');
-const { apiRoot, createClient, loadConfig, parseThermostats, syncVilisto, trimDisplay } = require('../src/vilisto');
+const { readProbeTime, apiRoot, createClient, loadConfig, parseThermostats, syncVilisto, trimDisplay } = require('../src/vilisto');
 
 // Nachgebildete Antworten nach dem Beispiel auf docs.vilisto.net/documentation/developers.
 const CUSTOMER = 42, MINUTE = 60000, STEP = 15 * MINUTE, PASSWORD = 'geheimes-test-passwort';
@@ -246,4 +246,26 @@ test('3D model asks for the room, then always shows the last value in popup and 
   await db.query("UPDATE app_twin_records SET data=jsonb_set(data,'{measured_at}',to_jsonb($1::text)) WHERE entity='Measurement'", [new Date(Date.now() - 3 * 3600000).toISOString()]);
   const old = (await request(`/documents/${doc}/sensor-overlay`)).data.rooms.find(r => r.space_id === 105);
   assert.deepEqual([old.values[0].value, old.stale], [21.5, true]);
+});
+
+test('time probe reports masked formats, ages and whether time and value change together', async () => {
+  assert.deepEqual(readProbeTime('2026-11-29T14:20:00.000Z'), { shape: '9999-99-99T99:99:99.999Z', ms: Date.parse('2026-11-29T14:20:00Z') });
+  assert.deepEqual(readProbeTime('2026-11-29 14:20:00'), { shape: '9999-99-99 99:99:99', ms: Date.parse('2026-11-29T14:20:00Z') });
+  assert.deepEqual(readProbeTime(1796000000), { shape: 'number:s', ms: 1796000000000 });
+  assert.deepEqual(readProbeTime(1796000000000), { shape: 'number:ms', ms: 1796000000000 });
+  assert.deepEqual(readProbeTime(5), { shape: 'number:other', ms: null });
+  assert.deepEqual(readProbeTime('Geheim <x>'), { shape: 'AAAAAA ?A?', ms: null });
+  assert.deepEqual(readProbeTime(null), { shape: 'null', ms: null });
+  const client = createClient(fetchMock);
+  const at = (id, temperature, minutes) => thermostat(id, temperature, { lastUpdates: { temperature, time: new Date(T0 + minutes * MINUTE).toISOString() } });
+  values = [at(1, 20, -5), at(2, 20, -5), at(3, 20, -5), at(4, 20, -5)];
+  let probe = (await sync(client, 0)).summary.time_probe;
+  assert.deepEqual([probe.shapes, probe.age_seconds], [{ '9999-99-99T99:99:99.999Z': 4 }, { min: 300, median: 300, max: 300, future: 0 }]);
+  values = [at(1, 21, 10), at(2, 21, -5), at(3, 20, 10), at(4, 20, -5)];
+  const second = (await sync(client, 15)).summary;
+  probe = second.time_probe;
+  assert.deepEqual(probe.pairs, { value_and_time: 1, value_only: 1, time_only: 1, neither: 1 });
+  // Die Prüfung ändert nichts am Messzeitpunkt: weiterhin Abrufzeit.
+  assert.ok((await measurements()).every(m => m.measured_at === new Date(T0 + 15 * MINUTE).toISOString()));
+  assert.equal((await sync(client, 30)).summary.time_probe.pairs.neither, 5);
 });
