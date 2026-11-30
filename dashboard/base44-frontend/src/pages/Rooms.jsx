@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, Layers, Plus, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Plus, RefreshCw, Users } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import EmptyState from '@/components/EmptyState';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -114,8 +114,8 @@ function BuildingRooms() {
           <BuildingWorkspace key={selected.id} building={selected} section={section} onSaved={refreshBuildings}
             onSection={nextSection => {const next=new URLSearchParams(params);next.set('section',nextSection);setParams(next,{replace:true});}}
             onSetup={() => setSetupOpen(true)} onTeam={() => setTeamBuildingId(selected.id)}
-            structure={selected.is_owner
-              ? <OwnedBuilding key={selected.id} buildingId={String(selected.id)} onSaved={refreshBuildings} />
+            structure={(selected.is_owner || scope.can(selected.id,'structure','edit'))
+              ? <OwnedBuilding key={selected.id} buildingId={String(selected.id)} onSaved={refreshBuildings} isOwner={selected.is_owner} />
               : <SharedBuildingStructure key={selected.id} buildingId={selected.id} />} />
           {roomID && <RoomDetails key={roomID} building={selected} roomID={roomID} close={() => {
             const next = new URLSearchParams(params);
@@ -177,7 +177,10 @@ function RoomDetails({ building, roomID, close }) {
   </Dialog>;
 }
 
-function OwnedBuilding({ buildingId, onSaved }) {
+function OwnedBuilding({ buildingId, onSaved, isOwner }) {
+  const cache = useQueryClient();
+  const [draggedRoom,setDraggedRoom] = useState(null);
+  const [moving,setMoving] = useState(false);
   const data = useD21Data(buildingId);
   const { toast } = useToast();
   const [buildingOpen, setBuildingOpen] = useState(false);
@@ -190,6 +193,19 @@ function OwnedBuilding({ buildingId, onSaved }) {
     () => [...data.floors].sort((a, b) => (a.level ?? 0) - (b.level ?? 0)),
     [data.floors],
   );
+
+  async function moveRoom(room,floorId) {
+    setDraggedRoom(null);
+    if(moving || (room.floor_id ?? null)===floorId)return;
+    setMoving(true);
+    try {
+      await base44.entities.Room.update(room.id,{floor_id:floorId});
+      await Promise.all([data.reload(),cache.invalidateQueries({queryKey:['building-structure']})]);
+      toast({title:'Geschosszuordnung gespeichert',description:room.name});
+    } catch(error){
+      toast({title:'Raum konnte nicht verschoben werden',description:error.message,variant:'destructive'});
+    } finally {setMoving(false);}
+  }
 
   const sensorsOfRoom = (roomId) => data.sensors.filter((s) => s.room_id === roomId);
 
@@ -276,54 +292,26 @@ function OwnedBuilding({ buildingId, onSaved }) {
         </Button>
       </PageHeader>
 
-      <BuildingPanel
+      {isOwner && <BuildingPanel
         building={data.building}
         floors={data.floors}
         rooms={data.rooms}
         sensors={data.sensors}
         onEdit={() => setBuildingOpen(true)}
-      />
+      />}
 
-      {floors.length === 0 ? (
-        <EmptyState
-          icon={Layers}
-          title="Noch keine Geschosse angelegt"
-          description="Geschosse strukturieren das Gebäude. Legen Sie zuerst ein Geschoss an und danach die zugehörigen Räume."
-          children={
-            <Button onClick={() => setFloorState({ open: true, floor: null })}>
-              <Plus className="mr-1.5 h-4 w-4" /> Geschoss anlegen
-            </Button>
-          }
-        />
-      ) : (
-        <div className="space-y-5">
-          {floors.map((floor) => (
-            <FloorSection
-              key={floor.id}
-              floor={floor}
-              rooms={data.rooms}
-              sensors={data.sensors}
-              latest={data.latest}
-              thresholds={data.thresholds}
-              onEditFloor={() => setFloorState({ open: true, floor })}
-              onDeleteFloor={() => requestDeleteFloor(floor)}
-              onAddRoom={() => setRoomState({ open: true, room: null, floorId: floor.id })}
-              onEditRoom={(room) => setRoomState({ open: true, room, floorId: room.floor_id })}
-              onDeleteRoom={requestDeleteRoom}
-            />
-          ))}
-        </div>
-      )}
-
-      {data.rooms.length === 0 && floors.length > 0 ? (
-        <EmptyState
-          icon={Building2}
-          compact
-          title="Noch keine Räume angelegt"
-          description="Räume sind die Basis für Sensorzuordnung, Grenzwertprüfung und die spätere Raumzuordnung im Modell."
-          children={<Button onClick={() => setRoomState({ open: true, room: null, floorId: floors[0].id })}>Raum anlegen</Button>}
-        />
-      ) : null}
+      {[...floors,null].map(floor=>{
+        const floorId=floor?.id ?? null;
+        const rooms=data.rooms.filter(room=>floor ? room.floor_id===floor.id : !floors.some(item=>item.id===room.floor_id));
+        return <FloorSection key={floorId??'unassigned'} floor={floor} floors={floors} rooms={rooms}
+          sensors={data.sensors} latest={data.latest} thresholds={data.thresholds}
+          draggedRoom={draggedRoom} onDragRoom={setDraggedRoom} onMoveRoom={moveRoom} moving={moving}
+          onEditFloor={floor ? ()=>setFloorState({open:true,floor}) : undefined}
+          onDeleteFloor={floor ? ()=>requestDeleteFloor(floor) : undefined}
+          onAddRoom={()=>setRoomState({open:true,room:null,floorId:floorId??''})}
+          onEditRoom={room=>setRoomState({open:true,room,floorId:room.floor_id})}
+          onDeleteRoom={requestDeleteRoom}/>;
+      })}
 
       <BuildingDialog
         open={buildingOpen}

@@ -27,8 +27,8 @@ const EMPTY = {
  * Gebäude, Geschosse, Räume, Sensoren, Grenzwerte, Meldungen und
  * die Messwerte der letzten 24 Stunden.
  */
-export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, buildingIDs } = {}) {
-  const key = JSON.stringify([requestedBuildingID, buildingIDs]);
+export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, buildingIDs, dashboard = false } = {}) {
+  const key = JSON.stringify([requestedBuildingID, buildingIDs, dashboard]);
   const [state, setState] = useState({ ...EMPTY, key });
   const sequence = useRef(0);
   const busy = useRef(false);
@@ -65,11 +65,12 @@ export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, bu
         filter('Alert', { status: { $ne: 'erledigt' } }, { sort: '-triggered_at', limit: 200 }),
       ]);
 
+      const summary = dashboard ? await read('Measurement', 'dashboard', {building_ids:[...ids]}) : null;
       const series = [];
       let cursor;
       let pages = 0;
       let hasMore = true;
-      while (hasMore && pages < MAX_PAGES) {
+      while (!dashboard && hasMore && pages < MAX_PAGES) {
         const options = { sort: '-measured_at', limit: PAGE_SIZE };
         if (cursor) options.cursor = cursor;
         const page = await filter('Measurement', { measured_at: { $gte: since } }, options);
@@ -117,7 +118,8 @@ export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, bu
         thresholds,
         alerts: (alertPage.items || []).filter(belongs),
         series: scopedSeries,
-        latest,
+        latest: summary?.latest ?? latest,
+        summary,
         counts: { demo: demoCount, real: scopedSeries.length - demoCount },
       });
     } catch (error) {
@@ -125,7 +127,7 @@ export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, bu
     } finally {
       if (current === sequence.current) busy.current = false;
     }
-  }, [requestedBuildingID, buildingIDs, key]);
+  }, [requestedBuildingID, buildingIDs, dashboard, key]);
 
   useEffect(() => {
     load();
