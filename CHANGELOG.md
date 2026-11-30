@@ -1,5 +1,12 @@
 # Änderungsverlauf
 
+## 30. November 2026 – iPhone: Raumklima live für viele Sensoren
+
+- Neues Dashboard **Raumklima live** je Gebäude: Durchschnitt und Spanne, Filter für zu kalt, zu warm, im Bereich und veraltet, auffällige Räume, 24-Stunden-Verlauf und alle Räume als Kacheln je Geschoss mit Suche. Im Zielbereich bleiben die Kacheln blass, erst Abweichungen sind kräftig gefärbt und haben ein Symbol.
+- Ein Raum zeigt aktuelle Werte, den Verlauf über 24 Stunden oder 7 Tage und alle Sensoren. Die Startseite des Gebäudes zeigt eine Kurzfassung statt eines einzelnen Sensors.
+- 3D-Modell auf dem iPhone: kleine Werte statt großer Schilder, ohne Überdeckung. Größte Abweichungen vom mittleren Wert des Gebäudes haben Vorrang, beim Heranzoomen erscheinen mehr. Antippen zeigt Raum, Werte und Stand. Bisher wurden höchstens 50 Räume gelesen, jetzt 500. Die Messwerte lassen sich ausblenden.
+- Server: `telemetry/live` (alle Räume und Sensoren ohne die Grenze von 100 Sensoren) und `telemetry/history` (24 Stunden oder 7 Tage, Gebäude oder Raum). Vilisto-Verläufe kommen aus dem vollständigen Archiv. Nur lesend, nur Echtdaten. Als veraltet gelten Vilisto nach 2 Stunden, Home Assistant nach 1 Stunde und andere Sensoren nach 15 Minuten.
+
 ## 29. November 2026 – Vilisto mit Zeitangabe der Geräte
 
 - Vilisto-Messwerte verwenden jetzt die Zeit aus `lastUpdates.time` statt der Abrufzeit, wenn sie eindeutig lesbar ist. Ausgefallene Thermostate wirken dadurch bei neuen Werten nicht mehr aktuell. Vilisto muss die genaue Bedeutung des Felds noch bestätigen. Bereits gespeicherte Werte bleiben unverändert.

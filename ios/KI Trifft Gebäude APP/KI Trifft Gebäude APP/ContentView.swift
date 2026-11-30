@@ -758,6 +758,7 @@ struct AccountHomeView: View {
                 .fullScreenCover(item: $planPreviewBuilding) { building in
                     NavigationStack {
                         if ProcessInfo.processInfo.arguments.contains("-D21AdminOverviewPreview") { AdminOverviewView(account: model) }
+                        else if LiveClimatePreview.enabled { LiveClimateView(building: building, account: model, open: { _ in }).navigationTitle(building.name).navigationBarTitleDisplayMode(.inline) }
                         else if ProcessInfo.processInfo.arguments.contains("-D21RuViewPreview") { RuViewPresenceView(building: building, account: model) }
                         else if ProcessInfo.processInfo.arguments.contains("-D21ReportsPreview") { BuildingReportsView(building: building, account: model) }
                         else if ProcessInfo.processInfo.arguments.contains("-D21MaintenancePreview") { BuildingMaintenanceView(building: building, account: model) }
@@ -769,7 +770,7 @@ struct AccountHomeView: View {
                 }
                 .task(id: model.buildings.count) {
                     let args = ProcessInfo.processInfo.arguments
-                    if WorkflowPreview.enabled, args.contains("-D21PlanPreview") || args.contains("-D21ReportsPreview") || args.contains("-D21RuViewPreview") || args.contains("-D21AdminOverviewPreview") || args.contains("-D21PlanEditorPreview") || args.contains("-D21MaintenancePreview") || args.contains("-D21AutomationsPreview") || args.contains("-D21EnergyPreview"), planPreviewBuilding == nil { planPreviewBuilding = model.buildings.first }
+                    if WorkflowPreview.enabled, (LiveClimatePreview.enabled && !args.contains("-D21IFCPreview")) || args.contains("-D21PlanPreview") || args.contains("-D21ReportsPreview") || args.contains("-D21RuViewPreview") || args.contains("-D21AdminOverviewPreview") || args.contains("-D21PlanEditorPreview") || args.contains("-D21MaintenancePreview") || args.contains("-D21AutomationsPreview") || args.contains("-D21EnergyPreview"), planPreviewBuilding == nil { planPreviewBuilding = model.buildings.first }
                 }
                 #endif
                 .task(id: model.buildings.map(\.id)) { await scope.load(account: model) }

@@ -193,6 +193,22 @@
         }
       }
     },
+    "%@ unter dem Zielbereich": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ unter dem Zielbereich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ below target range"
+          }
+        }
+      }
+    },
     "%@ verwalten": {
       "localizations": {
         "de": {
@@ -225,6 +241,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · %@ · %@"
+          }
+        }
+      }
+    },
+    "%@ über dem Zielbereich": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ über dem Zielbereich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ above target range"
           }
         }
       }
@@ -651,6 +683,38 @@
         }
       }
     },
+    "%lld Sensoren in Räumen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Sensoren in Räumen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sensors in rooms"
+          }
+        }
+      }
+    },
+    "%lld Sensoren ohne Raum, zuordnen unter Sensoren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Sensoren ohne Raum, zuordnen unter Sensoren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sensors without a room, assign them under Sensors"
+          }
+        }
+      }
+    },
     "%lld Tage": {
       "localizations": {
         "en": {
@@ -827,6 +891,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld of %lld accounts loaded"
+          }
+        }
+      }
+    },
+    "%lld von %lld Räumen aktuell": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld Räumen aktuell"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld rooms up to date"
           }
         }
       }
@@ -1167,6 +1247,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "20 AI requests per account in 24 hours. This build has no live voice and no streamed answer; the server returns the complete answer."
+          }
+        }
+      }
+    },
+    "24 Stunden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 Stunden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "24 hours"
           }
         }
       }
@@ -1853,6 +1949,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "All usage units"
+          }
+        }
+      }
+    },
+    "Alle Räume": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Räume"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All rooms"
+          }
+        }
+      }
+    },
+    "Alle Räume im Bereich": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Räume im Bereich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All rooms in range"
           }
         }
       }
@@ -2797,6 +2925,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "At a glance"
+          }
+        }
+      }
+    },
+    "Auffällige Räume": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auffällige Räume"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rooms that stand out"
           }
         }
       }
@@ -5328,6 +5472,22 @@
         }
       }
     },
+    "Der Verlauf konnte nicht geladen werden.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Verlauf konnte nicht geladen werden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The history could not be loaded."
+          }
+        }
+      }
+    },
     "Der ausgewählte Raum leuchtet im 3D-Modell passend zum bestätigten Gerätezustand. Mehrere Lampen werden als vereinfachte Mischfarbe dargestellt.": {
       "localizations": {
         "de": {
@@ -5430,6 +5590,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "The address is in Home Assistant under Settings → System → Network. On the go, your Home Assistant Cloud address (Nabu Casa) also works."
+          }
+        }
+      }
+    },
+    "Die Ansicht lädt jede Minute neu. Neue Werte kommen so oft, wie die Sensoren senden. Vilisto wird in größeren Abständen abgefragt. Thermostate messen am Heizkörper und können von der Raumtemperatur abweichen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Ansicht lädt jede Minute neu. Neue Werte kommen so oft, wie die Sensoren senden. Vilisto wird in größeren Abständen abgefragt. Thermostate messen am Heizkörper und können von der Raumtemperatur abweichen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This view reloads every minute. New values arrive as often as the sensors send them. Vilisto is queried less often. Thermostats measure at the radiator and may differ from the room temperature."
           }
         }
       }
@@ -5958,6 +6134,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Average"
+          }
+        }
+      }
+    },
+    "Durchschnitt aller Räume": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durchschnitt aller Räume"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average of all rooms"
           }
         }
       }
@@ -6918,6 +7110,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erfolgreich / fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "Erhöht": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erhöht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elevated"
           }
         }
       }
@@ -8298,6 +8506,22 @@
         }
       }
     },
+    "Für diesen Zeitraum gibt es noch zu wenige Werte.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für diesen Zeitraum gibt es noch zu wenige Werte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are not enough values for this period yet."
+          }
+        }
+      }
+    },
     "Für diesen Zeitraum liegen noch keine Werte vor.": {
       "localizations": {
         "de": {
@@ -8406,6 +8630,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "For a model command, the command text and allowed actions are sent. No IFC file or conversation history. You check the change before saving it for everyone; the original file is kept."
+          }
+        }
+      }
+    },
+    "Für genaue Werte das Diagramm berühren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für genaue Werte das Diagramm berühren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch the chart for exact values"
           }
         }
       }
@@ -9850,6 +10090,22 @@
         }
       }
     },
+    "Grenze": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grenze"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limit"
+          }
+        }
+      }
+    },
     "Grenze gerade überschritten": {
       "localizations": {
         "de": {
@@ -10884,6 +11140,22 @@
         }
       }
     },
+    "Im Bereich": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Bereich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In range"
+          }
+        }
+      }
+    },
     "Im Gebäudeplan antippen": {
       "localizations": {
         "de": {
@@ -11620,6 +11892,22 @@
         }
       }
     },
+    "Kein Raum mit Messwert gefunden.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Raum mit Messwert gefunden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No room with a reading found."
+          }
+        }
+      }
+    },
     "Kein Sensor": {
       "localizations": {
         "de": {
@@ -11792,6 +12080,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No defects reported"
+          }
+        }
+      }
+    },
+    "Keine Räume mit diesem Status.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Räume mit diesem Status."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No rooms with this status."
           }
         }
       }
@@ -12420,6 +12724,22 @@
         }
       }
     },
+    "Kühlster bis wärmster Raum": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kühlster bis wärmster Raum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coolest to warmest room"
+          }
+        }
+      }
+    },
     "Lade unter Dateien ein IFC-Modell für dieses Gebäude hoch. Danach öffnet es sich hier automatisch.": {
       "localizations": {
         "de": {
@@ -12657,6 +12977,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read"
+          }
+        }
+      }
+    },
+    "Letzte 24 Stunden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte 24 Stunden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 24 hours"
           }
         }
       }
@@ -13417,6 +13753,22 @@
         }
       }
     },
+    "Maximum": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum"
+          }
+        }
+      }
+    },
     "Maße sind geschätzt. Mit „Strecke“ eine bekannte Länge markieren, dann stimmt die Größe.": {
       "localizations": {
         "de": {
@@ -13657,6 +14009,22 @@
         }
       }
     },
+    "Messwerte anzeigen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messwerte anzeigen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show readings"
+          }
+        }
+      }
+    },
     "Messwerte aus CSV importieren": {
       "localizations": {
         "de": {
@@ -13669,6 +14037,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import readings from CSV"
+          }
+        }
+      }
+    },
+    "Messwerte ausblenden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messwerte ausblenden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide readings"
           }
         }
       }
@@ -13749,6 +14133,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "At least 12 characters. Use a separate password for this prototype."
+          }
+        }
+      }
+    },
+    "Minimum": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum"
           }
         }
       }
@@ -14181,6 +14581,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mean: %@ %@ · Min: %@ · Max: %@"
+          }
+        }
+      }
+    },
+    "Mittelwert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittelwert"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average"
           }
         }
       }
@@ -15362,6 +15778,22 @@
         }
       }
     },
+    "Niedrigster bis höchster Raum": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niedrigster bis höchster Raum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lowest to highest room"
+          }
+        }
+      }
+    },
     "Noch kein BIM-Modell": {
       "localizations": {
         "de": {
@@ -15518,6 +15950,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No nodes reported yet. Set up a bridge on the web under Sensors → Wi-Fi presence and start it on your home network."
+          }
+        }
+      }
+    },
+    "Noch keine Raumwerte": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Raumwerte"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No room readings yet"
           }
         }
       }
@@ -15961,6 +16409,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Oben steht der zuletzt gemessene Wert, wie auf der Raumkarte. Der Verlauf zeigt den Mittelwert der Sensoren.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oben steht der zuletzt gemessene Wert, wie auf der Raumkarte. Der Verlauf zeigt den Mittelwert der Sensoren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The top value is the most recent reading, as on the room card. The history shows the average of the sensors."
           }
         }
       }
@@ -17271,6 +17735,22 @@
         }
       }
     },
+    "Raumkarte öffnen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raumkarte öffnen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open room card"
+          }
+        }
+      }
+    },
     "Raumklima": {
       "localizations": {
         "de": {
@@ -17299,6 +17779,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Room climate off"
+          }
+        }
+      }
+    },
+    "Raumklima live": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raumklima live"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live room climate"
+          }
+        }
+      }
+    },
+    "Raumklima wird geladen …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raumklima wird geladen …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading room climate …"
           }
         }
       }
@@ -17973,6 +18485,22 @@
         }
       }
     },
+    "Sensoren einrichten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensoren einrichten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up sensors"
+          }
+        }
+      }
+    },
     "Sensoren einrichten oder Daten importieren": {
       "localizations": {
         "de": {
@@ -17985,6 +18513,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set up sensors or import data"
+          }
+        }
+      }
+    },
+    "Sensoren in diesem Raum": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensoren in diesem Raum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensors in this room"
           }
         }
       }
@@ -18431,6 +18975,22 @@
         }
       }
     },
+    "Sobald Sensoren einem Raum zugeordnet sind und Werte senden, erscheinen sie hier.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobald Sensoren einem Raum zugeordnet sind und Werte senden, erscheinen sie hier."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensors appear here once they are assigned to a room and send values."
+          }
+        }
+      }
+    },
     "Sonne %lld° hoch, aus %@ (%lld°)": {
       "localizations": {
         "de": {
@@ -18459,6 +19019,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sun & shadow"
+          }
+        }
+      }
+    },
+    "Spanne der Sensoren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spanne der Sensoren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range of the sensors"
           }
         }
       }
@@ -18587,6 +19163,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Later connection"
+          }
+        }
+      }
+    },
+    "Stand %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stand %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As of %@"
           }
         }
       }
@@ -19787,6 +20379,22 @@
         }
       }
     },
+    "Veraltet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veraltet"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outdated"
+          }
+        }
+      }
+    },
     "Verbinde ein vorhandenes Gerät und ordne es deinem Gebäude und einem Raum zu.": {
       "localizations": {
         "de": {
@@ -20075,6 +20683,38 @@
         }
       }
     },
+    "Verlauf der letzten 24 Stunden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf der letzten 24 Stunden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History of the last 24 hours"
+          }
+        }
+      }
+    },
+    "Verlauf der letzten 7 Tage": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlauf der letzten 7 Tage"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History of the last 7 days"
+          }
+        }
+      }
+    },
     "Vernetze dich mit deinem Team": {
       "localizations": {
         "de": {
@@ -20225,6 +20865,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "From %@"
+          }
+        }
+      }
+    },
+    "Von %@ bis %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von %1$@ bis %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %1$@ to %2$@"
           }
         }
       }
@@ -21535,6 +22191,22 @@
         }
       }
     },
+    "Zeigt nur diese Räume": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt nur diese Räume"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows only these rooms"
+          }
+        }
+      }
+    },
     "Zeit": {
       "localizations": {
         "de": {
@@ -21616,6 +22288,54 @@
         }
       }
     },
+    "Zielbereich %@ bis %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielbereich %1$@ bis %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target range %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Zielbereich ab %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielbereich ab %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target range from %@"
+          }
+        }
+      }
+    },
+    "Zielbereich bis %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zielbereich bis %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target range up to %@"
+          }
+        }
+      }
+    },
     "Zoom zurücksetzen": {
       "localizations": {
         "de": {
@@ -21628,6 +22348,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset zoom"
+          }
+        }
+      }
+    },
+    "Zu feucht": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu feucht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too humid"
+          }
+        }
+      }
+    },
+    "Zu kalt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu kalt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too cold"
+          }
+        }
+      }
+    },
+    "Zu trocken": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu trocken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too dry"
+          }
+        }
+      }
+    },
+    "Zu warm": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu warm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too warm"
           }
         }
       }
@@ -21936,6 +22720,22 @@
         }
       }
     },
+    "Zurzeit gibt es keine aktuellen Werte.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurzeit gibt es keine aktuellen Werte."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no current values right now."
+          }
+        }
+      }
+    },
     "Zurück": {
       "localizations": {
         "de": {
@@ -22108,6 +22908,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "ready"
+          }
+        }
+      }
+    },
+    "darunter": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "darunter"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "below"
+          }
+        }
+      }
+    },
+    "darüber": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "darüber"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "above"
           }
         }
       }
@@ -22314,6 +23146,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "still"
+          }
+        }
+      }
+    },
+    "und %lld weitere, siehe Filter oben": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "und %lld weitere, siehe Filter oben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "and %lld more, see the filters above"
           }
         }
       }
