@@ -56,7 +56,7 @@ const get = async (path, user = owner) => {
 const path = () => `/buildings/${building.id}/telemetry`;
 
 test('live and history need access to the building and valid parameters', async () => {
-  for (const route of ['/live', '/history']) {
+  for (const route of ['/live', '/history', '/heating']) {
     assert.equal((await get(path() + route, null)).status, 401);
     assert.equal((await get(path() + route, outsider)).status, 404);
   }
@@ -77,6 +77,7 @@ test('live returns every room and sensor and uses the newest value per room', as
   assert.deepEqual(data.floors.map(f => [f.name, f.level]), [['EG', 0]]);
   const room = data.rooms.find(r => r.id === rooms[7].id);
   assert.deepEqual([room.values[0].value, room.values[0].provider, room.values[0].stale], [22, 'vilisto', false]);
+  assert.equal(room.heating, undefined); // Existing archive rows have no setpoint.
   assert.equal(room.sensors.length, 2);
   assert.deepEqual(data.rooms.find(r => r.id === empty.id).values, []);
 });
@@ -167,4 +168,5 @@ test('chat tool finds all 80 rooms within the size limit and needs read access',
   const role = (await db.query("INSERT INTO app_building_roles(building_id,role_key,name,sort_order,permissions) VALUES($1,'gast','Gast',90,$2) RETURNING id", [building.id, JSON.stringify({ assistant: 'edit', buildings: 'read', structure: 'read', sensors: 'none' })])).rows[0];
   await db.query("INSERT INTO app_building_members(building_id,user_id,status,role_id) VALUES($1,$2,'accepted',$3)", [building.id, guest.id, role.id]);
   assert.match((await run(guest)).error, /Leserechte/);
+  assert.match((await runTool(db, { user: guest.id, building: building.id }, 'room_heating', {})).error, /Leserechte/);
 });
