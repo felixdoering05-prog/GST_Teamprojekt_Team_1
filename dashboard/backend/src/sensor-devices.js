@@ -21,6 +21,7 @@ async function initSensorDevices(db){await db.query(`CREATE TABLE IF NOT EXISTS 
 // simulation: synthetische Werte (Demo). bme280: echte Temperatur/Feuchte, kein CO2-Sensor.
 const HARDWARE={simulation:{source:'demo',metrics:['temperature','humidity','co2'],label:'ESP32-S3 SIMULATION'},bme280:{source:'real',metrics:['temperature','humidity'],label:'ESP32 + BME280'}};
 const RANGES={temperature:[-40,85],humidity:[0,100],co2:[250,10000]};
+const rejectInput=(reason,status,message)=>{throw Object.assign(Error(message),{reason,status});};
 const hardwareOf=d=>HARDWARE[d.hardware]?HARDWARE[d.hardware]:HARDWARE.simulation;
 const publicDevice=d=>({id:d.id,building_id:d.building_id,hardware:d.hardware||'simulation',source:hardwareOf(d).source,room:d.room_label||null,document_id:d.document_id??null,space_id:d.space_id??null,revision:d.revision||0,last_at:d.last_at?new Date(d.last_at).toISOString():null});
 // GlobalId des IfcSpace (erstes Attribut), nur zur stabilen Zuordnung des Raum-Datensatzes.
@@ -215,9 +216,14 @@ function sensorDevicesRouter(db,requireAccount){
    const hw=hardwareOf(d);
    if(hw.metrics.some(k=>typeof b[k]!=='number')||Object.keys(b).some(k=>k!=='request_key'&&!hw.metrics.includes(k))){await c.query('ROLLBACK');return res.status(400).json({error:`Dieses Gerät sendet genau: ${hw.metrics.join(', ')}.`});}
    const api=service(c,d.user_id).entities,now=new Date().toISOString();
-   for(const metric of hw.metrics){const s=(await api.Sensor.filter({id:d.sensors[metric]},{limit:1})).items[0];if(!s)throw Error('Device sensor missing');if(s.building_id!==String(d.building_id)||s.source!==hw.source||s.metric!==metric)throw Error('Device sensor mapping invalid');await api.Measurement.create({building_id:String(d.building_id),...(s.room_id?{room_id:s.room_id}:{}),sensor_id:s.id,sensor_code:s.sensor_code,metric,value:b[metric],unit:METRIC_META[metric].unit,source:hw.source,quality:'ok',measured_at:now});}
+   for(const metric of hw.metrics){const s=(await api.Sensor.filter({id:d.sensors[metric]},{limit:1})).items[0];if(!s)rejectInput('sensor_missing',409,'Ein Sensor dieses Geräts fehlt. Bitte das Gerät neu einrichten.');if(s.building_id!==String(d.building_id)||s.source!==hw.source||s.metric!==metric)rejectInput('sensor_mapping',409,'Die Sensorzuordnung dieses Geräts passt nicht mehr. Bitte das Gerät neu einrichten.');await api.Measurement.create({building_id:String(d.building_id),...(s.room_id?{room_id:s.room_id}:{}),sensor_id:s.id,sensor_code:s.sensor_code,metric,value:b[metric],unit:METRIC_META[metric].unit,source:hw.source,quality:'ok',measured_at:now});}
    await c.query('UPDATE app_sensor_devices SET last_key=$2,last_hash=$3,last_at=now() WHERE id=$1',[d.id,b.request_key,digest]);await c.query('COMMIT');res.status(201).json({imported:hw.metrics.length,source:hw.source});setTimeout(()=>require('./automations').evaluateAutomations(db,d.building_id).catch(()=>{}),200).unref?.();
-  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  }catch(e){await c.query('ROLLBACK');
+   // Bekannte Gründe dem Gerät nennen und kurz protokollieren (ohne Messwerte, Token oder Kennungen), statt nur „500“.
+   if(!e.status)throw e;
+   console.error('Sensor input rejected:',e.reason||(e.status===413?'account_limit':'invalid_record'),e.status);
+   return res.status(e.status).json({error:e.message});
+  }finally{c.release();}
  }));return r;
 }
 module.exports={initSensorDevices,sensorDevicesRouter};

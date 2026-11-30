@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 30. November 2026 – Sensor-Uploads nennen den Ablehnungsgrund
+
+- `POST /api/v1/sensor-input` meldete bei erreichtem Kontolimit (20.000 Datensätze), fehlendem Sensor oder falscher Zuordnung nur Fehler 500. Geräte erhalten jetzt 413 oder 409 mit Grund. Im Serverlog steht nur ein kurzer Code ohne Messwerte, Token oder Kennungen. Abgelehnte Pakete werden weiterhin nicht teilweise gespeichert. Das behebt noch nicht die Ursache der laufenden Ablehnungen.
+
 ## 30. November 2026 – Nala kennt die Raumwerte (iPhone 1.0.156)
 
 - Im Sprachgespräch beantwortet Nala Fragen wie „Welcher Raum ist am kältesten?“ mit den Raumwerten vom Gesprächsbeginn. Die Ranglisten sortiert der Server. Veraltete Werte zählen nicht mit.
