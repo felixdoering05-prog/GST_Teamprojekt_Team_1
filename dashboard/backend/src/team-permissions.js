@@ -9,13 +9,12 @@ function permissions({edit,read}) {
 }
 const DEFAULT_ROLES = [
   { key:'management', name:'Management', sort:0, canManageMembers:true,
-    permissions:permissions({edit:MODULES.filter(name=>name!=='settings'),read:['settings']}) },
+    permissions:permissions({edit:MODULES.filter(name=>name!=='overview'),read:['overview']}) },
   { key:'employee', name:'Employee', sort:1, canManageMembers:false,
-    permissions:permissions({edit:['issues','schedule','coordination'],
-      read:['overview','buildings','structure','sensors','energy','analysis','assistant','documents','bim','maintenance']}) },
+    permissions:permissions({edit:MODULES.filter(name=>!['overview','maintenance'].includes(name)),read:['overview','maintenance']}) },
   { key:'maintenance', name:'Maintenance', sort:2, canManageMembers:false,
-    permissions:permissions({edit:['sensors','issues','schedule','coordination','maintenance'],
-      read:['overview','buildings','structure','energy','documents','bim']}) },
+    permissions:permissions({edit:['sensors','issues','schedule','coordination','maintenance','documents'],
+      read:['overview','buildings','structure','energy','bim']}) },
 ];
 const isOwner = access => access?.is_owner === true;
 const can = (access, module, action = 'read') => isOwner(access)

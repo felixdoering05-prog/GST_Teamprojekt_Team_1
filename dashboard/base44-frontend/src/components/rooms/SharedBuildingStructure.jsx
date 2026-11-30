@@ -5,8 +5,8 @@ import FloorSection from './FloorSection';
 
 export default function SharedBuildingStructure({ buildingId }) {
   const structure = useQuery({
-    queryKey: ['building-structure', buildingId],
-    queryFn: () => request(`/buildings/${buildingId}/structure`),
+    queryKey: ['building-structure', buildingId, 'room-cards'],
+    queryFn: () => request(`/buildings/${buildingId}/structure?details=1`),
     refetchOnWindowFocus: true,
   });
   if(structure.isPending)return <p role="status">Gebäudestruktur wird geladen …</p>;

@@ -128,7 +128,7 @@ test('roles and building scopes limit reads and writes independently per buildin
  assert.deepEqual(floors.body.map(row=>row.id).sort(),[floorFirst.id,floorSecond.id].sort());
  assert.equal((await request(employee,`/buildings/${second}/team-access/members`, 'POST',{user_id:maintenance.id,role_id:accessSecond.body.roles.find(role=>role.role_key==='employee').id})).status,403);
  assert.equal((await request(employee,`/twin/Floor/update`,'POST',{id:floorSecond.id,data:{name:'EG'}})).status,403);
- assert.equal((await request(employee,`/twin/Floor/update`,'POST',{id:floorFirst.id,data:{name:'OG'}})).status,403);
+ assert.equal((await request(employee,`/twin/Floor/update`,'POST',{id:floorFirst.id,data:{name:'OG'}})).status,200);
  assert.equal((await request(maintenance,`/twin/Floor/update`,'POST',{id:floorSecond.id,data:{name:'EG'}})).status,403);
  assert.equal((await request(maintenance,`/twin/Sensor/create`,'POST',{data:{building_id:String(second),sensor_code:'S-1',metric:'temperature'}})).status,200);
  assert.equal((await request(maintenance,`/buildings/${second}/maintenance`,'POST',{title:'Neue Wartung',interval_months:12})).status,201);

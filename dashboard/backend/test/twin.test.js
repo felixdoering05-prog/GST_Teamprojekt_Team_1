@@ -183,7 +183,7 @@ test('stock role templates upgrade without overwriting an owner definition',asyn
  const employee=presets.find(role=>role.role_key==='employee');
  const maintenance=presets.find(role=>role.role_key==='maintenance');
  const management=presets.find(role=>role.role_key==='management');
- assert.equal(employee.permissions.structure,'read');
+ assert.equal(employee.permissions.maintenance,'read');
  assert.equal(employee.permissions.schedule,'edit');
  assert.equal(maintenance.permissions.maintenance,'edit');
  assert.equal(maintenance.permissions.settings,'none');
@@ -194,7 +194,7 @@ test('stock role templates upgrade without overwriting an owner definition',asyn
  await db.query("INSERT INTO app_owner_role_definitions(owner_id,role_key,name,permissions,can_manage_members) SELECT user_id,'management','Meine Leitung',$2,true FROM app_buildings WHERE id=$1 ON CONFLICT(owner_id,role_key) DO UPDATE SET name=excluded.name,permissions=excluded.permissions",[building.id,legacy]);
  await initTeamPermissions(db);
  const updated=await ensureBuildingRoles(db,building.id);
- assert.equal(updated.find(role=>role.id===employee.id).permissions.structure,'read');
+ assert.equal(updated.find(role=>role.id===employee.id).permissions.maintenance,'read');
  assert.equal(updated.find(role=>role.id===management.id).name,'Meine Leitung');
  assert.equal(updated.find(role=>role.id===management.id).permissions.settings,'edit');
 });
