@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Flame, Leaf, Snowflake, Sun, Pause, Play, RotateCcw, Thermometer, Layers } from 'lucide-react';
+import { Box, Grid2X2, Leaf, Map, Snowflake, Sun, Pause, Play, RotateCcw, Thermometer, Layers } from 'lucide-react';
 import { request } from '@/api/base44Client';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { useBuildingSelection } from '@/hooks/useBuildingSelection';
@@ -15,8 +15,15 @@ import BuildingSectionSelect from '@/components/rooms/BuildingSectionSelect';
 import { readingStatus } from '@/lib/roomAlerts';
 import { HEAT_GRADIENT, HEAT_STOPS, ROOM_TEMPERATURE_SCENARIOS, SEASONS, heatColor, scenarioConditions, scenarioDate, seasonForDay, surfaceTemperature } from '../../ifc-viewer/heat-simulation.js';
 import { createWeatherProfile } from '../../ifc-viewer/weather-profile.js';
+import '@/components/bim/heatmap.css';
 
 const ICONS = { spring: Leaf, summer: Sun, autumn: Leaf, winter: Snowflake };
+const MODES = [
+  { value: 'floors', label: 'Geschosspläne', detail: 'Grundriss und 3D-Schnitt', Icon: Grid2X2 },
+  { value: 'rooms', label: 'Raummesswerte', detail: 'Messwerte im IFC-Modell', Icon: Thermometer },
+  { value: 'room-simulation', label: 'Raumsimulation', detail: 'Beispielwerte im IFC-Modell', Icon: Box },
+  { value: 'campus', label: 'Campus-Simulation', detail: 'Historische DWD-Wetterdaten', Icon: Map },
+];
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const monthDays = MONTHS.map((_, index) => Math.round((Date.UTC(2025, index, 15) - Date.UTC(2025, 0, 1)) / 86400000));
 const temperature = value => Number.isFinite(value) ? value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '—';
@@ -77,16 +84,22 @@ function CampusHeatMap({ buildingIDs }) {
   const setDay = day => { setPlaying(false); setScenario(current => ({ ...current, day })); };
   const reset = () => { setPlaying(false); setScenario({ day: 196, hour: 14, campus: true }); };
   const model = { id: 'campus-d21', name: 'H_DA_D21_Final.ifc', campus: true, mapOnly: !campus.available };
+  const outlook = [
+    { label: 'DWD-Lufttemperatur', value: reading.temperature, hint: reading.timestamp ? `Frankfurt/Main · ${measurementTime(reading.timestamp)} Uhr` : 'Für diese Stunde kein Messwert', Icon: Thermometer },
+    { label: 'Besonnte Referenzfläche', value: sunSurface, hint: 'Simuliert · volle Ausrichtung zur Sonne', Icon: Sun },
+    { label: 'Abgewandte Referenzfläche', value: sheltered, hint: 'Simuliert · ohne direkte Besonnung', Icon: Snowflake },
+  ];
 
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">D21 · Campus Darmstadt</p>
-        <h2 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Temperaturen im Jahresverlauf</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Erkunde, wie sich die Wärmeverteilung mit Jahreszeit und Tageszeit verändert.</p>
-      </div>
-      <span className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />DWD-Lufttemperatur · Oberflächen simuliert</span>
-    </div>
+    <section className="grid gap-3 sm:grid-cols-3" aria-label="Luftmessung und simulierte Referenzflächen">
+      {outlook.map(({ label, value, hint, Icon }) => <div key={label} className="surface heatmap-metric">
+        <div className="heatmap-metric-label"><Icon aria-hidden="true" />{label}</div>
+        <p className="heatmap-metric-value tabular">{temperature(value)}{Number.isFinite(value) ? ' °C' : ''}</p>
+        <p className="heatmap-metric-note flex items-center gap-2">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: heatColor(value) }} aria-hidden="true" />{hint}
+        </p>
+      </div>)}
+    </section>
 
     <section className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3" aria-label="Wetterdatenquelle">
       <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-sm font-semibold text-foreground">Wetterstation Frankfurt/Main · DWD 01420</p><span className="text-xs text-muted-foreground">Historische Messungen · 2025</span></div>
@@ -100,11 +113,14 @@ function CampusHeatMap({ buildingIDs }) {
     </section>
 
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <section className="surface min-w-0 overflow-hidden" aria-label="Temperaturverteilung auf dem Campus">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <div className="flex items-center gap-2 text-sm font-semibold"><Flame className="h-4 w-4 text-orange-500" />D21 · Heat map</div>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{season.label} · {scenarioDate(scenario.day)} 2025 · {String(scenario.hour).padStart(2, '0')}:00</span>
-        </div>
+      <section className="surface heatmap-map-card" aria-label="Temperaturverteilung auf dem Campus">
+        <header className="heatmap-map-header">
+          <div>
+            <h3 className="font-heading text-lg font-semibold">D21 · Campus Darmstadt</h3>
+            <p className="text-xs text-muted-foreground">Simulierte Oberflächen</p>
+          </div>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{season.label} · {scenarioDate(scenario.day)} 2025 · {String(scenario.hour).padStart(2, '0')}:00</span>
+        </header>
         {campus.loading ? <div role="status" className="grid h-[560px] place-items-center text-sm text-muted-foreground">Campus und D21-Modell werden vorbereitet …</div> : <>
           {campus.message && <div role="status" className="flex flex-wrap items-center gap-2 border-b border-border bg-amber-50 px-4 py-2 text-xs text-amber-900"><span>{campus.message} {campus.message.includes('nicht freigegeben') ? 'Die Freigabe erfolgt über die bestehende Gebäudemitgliedschaft: Die zuständige Eigentümerperson muss dieses Konto einladen; danach muss die Einladung angenommen werden.' : 'Bitte die D21-Gebäudezuordnung und IFC-Datei auf dem Projektserver prüfen.'} Die Simulation zeigt bis dahin die Campuskarte; das D21-3D-Modell ist nicht verfügbar.</span><button type="button" className="min-h-9 underline" onClick={() => setRevision(value => value + 1)}>Modell erneut laden</button></div>}
           <IFCModelFrame key={String(model.mapOnly)} document={model} heatmap={heatScenario} />
@@ -138,10 +154,6 @@ function CampusHeatMap({ buildingIDs }) {
         <p className="mt-4 text-[11px] leading-relaxed text-muted-foreground">Blau und Türkis zeigen kühle, Grün und Gelb mildere, Orange und Rot heiße Flächen.</p>
       </aside>
     </div>
-
-    <section className="grid gap-3 sm:grid-cols-3" aria-label="Luftmessung und simulierte Referenzflächen">
-      {[{ label: 'DWD-Lufttemperatur', value: reading.temperature, hint: reading.timestamp ? `Frankfurt/Main · ${measurementTime(reading.timestamp)} Uhr` : 'Für diese Stunde kein Messwert', icon: Thermometer }, { label: 'Besonnte Referenzfläche', value: sunSurface, hint: 'Simuliert · volle Ausrichtung zur Sonne', icon: Sun }, { label: 'Abgewandte Referenzfläche', value: sheltered, hint: 'Simuliert · ohne direkte Besonnung', icon: Snowflake }].map(item => <div key={item.label} className="surface flex items-start gap-3 p-4"><span className="mt-1 h-9 w-1 shrink-0 rounded-full" style={{ background: heatColor(item.value) }} /><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{temperature(item.value)} <span className="text-sm font-normal text-muted-foreground">°C</span></p><p className="mt-1 text-[10px] text-muted-foreground">{item.hint}</p></div><item.icon className="h-4 w-4 text-muted-foreground" /></div>)}
-    </section>
 
     <section className="surface px-5 py-4" aria-label="Monatsvergleich">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-sm font-semibold">2025 im Überblick</h3><p className="text-[11px] text-muted-foreground">Simulierte besonnte Referenzfläche · jeweils 15. des Monats · gewählte Ortszeit</p></div>
@@ -184,11 +196,6 @@ function RoomDataHeatMap({ simulated, building, document, modelLoading, temperat
   const weatherError = refreshWeather.error || weatherState.error;
 
   return <div className="space-y-4">
-    {scope.can(building.id, 'settings', 'edit') && <Button type="button" variant="outline"
-      onClick={() => refreshWeather.mutate()} disabled={refreshWeather.isPending}>
-      {refreshWeather.isPending ? 'Wetter wird aktualisiert …' : 'Außenwetter aktualisieren'}
-    </Button>}
-
     {simulated && <section className="surface flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5" aria-label="Raumtemperatur-Szenario">
       <div className="max-w-xl">
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Präsentationssimulation · keine Messwerte</p>
@@ -206,20 +213,36 @@ function RoomDataHeatMap({ simulated, building, document, modelLoading, temperat
     {weatherState.isSuccess && !weatherState.data.location && <p role="status" className="rounded-xl border border-amber-200/80 bg-amber-50/90 p-3 text-xs text-amber-900">Für dieses Gebäude ist kein Wetterstandort gespeichert.</p>}
 
     <section className="grid gap-3 sm:grid-cols-3" aria-label={simulated ? 'Raumsimulation und Außenwetter' : 'Echte Raumdaten und Außenwetter'}>
-      <div className="surface p-4"><p className="text-xs text-muted-foreground">{simulated ? 'Szenario-Basiswert' : 'Echte Raumwerte mit IFC-ID'}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{simulated ? `${temperature(roomScenario.baseTemperature)} °C` : roomReadings.length}</p><p className="mt-1 text-[11px] text-muted-foreground">{simulated ? `${roomScenario.label} · Beispielannahme` : 'Temperatur · Qualität „ok“ · maximal 24 Stunden alt'}</p></div>
-      <div className="surface p-4"><p className="text-xs text-muted-foreground">{simulated ? 'Simulierte IFC-Räume' : 'IFC-Räume mit Messwerten'}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{heatStatus && Boolean(heatStatus.simulated) === simulated ? heatStatus.matchedRooms : '—'}</p><p className="mt-1 text-[11px] text-muted-foreground">{simulated ? 'aus IFC-Raumgeometrie · nicht gespeichert' : heatStatus ? 'GlobalId stimmt mit dem Modell überein' : 'Wird beim Modellladen ermittelt'}</p></div>
-      <div className="surface p-4"><p className="text-xs text-muted-foreground">Außenwetter · Open-Meteo</p><p className="mt-1 text-2xl font-semibold tabular-nums">{Number.isFinite(currentWeather?.temperature) ? `${temperature(currentWeather.temperature)} °C` : '—'}</p><p className="mt-1 text-[11px] text-muted-foreground">{currentWeather?.time ? `Modell-/Prognosedaten · Stand ${measurementTime(currentWeather.time)}` : weatherState.isLoading ? 'Wetterdaten werden geladen …' : weatherState.isEnabled ? 'Keine Wetterdaten verfügbar' : 'Außenwetter ist für dieses Konto nicht freigegeben'}</p></div>
+      <div className="surface heatmap-metric">
+        <p className="heatmap-metric-label"><Thermometer aria-hidden="true" />{simulated ? 'Szenario-Basiswert' : 'Echte Raumwerte mit IFC-ID'}</p>
+        <p className="heatmap-metric-value tabular">{simulated ? `${temperature(roomScenario.baseTemperature)} °C` : temperatures.isSuccess ? roomReadings.length : '—'}</p>
+        <p className="heatmap-metric-note">{simulated ? `${roomScenario.label} · Beispielannahme` : 'Temperatur · Qualität „ok“ · maximal 24 Stunden alt'}</p>
+      </div>
+      <div className="surface heatmap-metric">
+        <p className="heatmap-metric-label"><Box aria-hidden="true" />{simulated ? 'Simulierte IFC-Räume' : 'IFC-Räume mit Messwerten'}</p>
+        <p className="heatmap-metric-value tabular">{heatStatus && Boolean(heatStatus.simulated) === simulated ? heatStatus.matchedRooms : '—'}</p>
+        <p className="heatmap-metric-note">{simulated ? 'aus IFC-Raumgeometrie · nicht gespeichert' : heatStatus ? 'GlobalId stimmt mit dem Modell überein' : 'Wird beim Modellladen ermittelt'}</p>
+      </div>
+      <div className="surface heatmap-metric">
+        <p className="heatmap-metric-label"><Sun aria-hidden="true" />Außenwetter · Open-Meteo</p>
+        <p className="heatmap-metric-value tabular">{Number.isFinite(currentWeather?.temperature) ? `${temperature(currentWeather.temperature)} °C` : '—'}</p>
+        <p className="heatmap-metric-note">{currentWeather?.time ? `Modell-/Prognosedaten · Stand ${measurementTime(currentWeather.time)}` : weatherState.isLoading ? 'Wetterdaten werden geladen …' : weatherState.isEnabled ? 'Keine Wetterdaten verfügbar' : 'Außenwetter ist für dieses Konto nicht freigegeben'}</p>
+        {scope.can(building.id, 'settings', 'edit') && <Button type="button" variant="outline" size="sm" className="mt-1 self-start"
+          onClick={() => refreshWeather.mutate()} disabled={refreshWeather.isPending}>
+          {refreshWeather.isPending ? 'Wetter wird aktualisiert …' : 'Außenwetter aktualisieren'}
+        </Button>}
+      </div>
     </section>
 
     {weatherError && <p role="status" className="rounded-xl border border-amber-200/80 bg-amber-50/90 p-3 text-xs text-amber-900">{weatherError.message}</p>}
 
-    {document ? <section className="surface min-w-0 overflow-hidden" aria-label={simulated ? 'Simulierte Raumtemperaturen im IFC-Modell' : 'Gemessene Raumtemperaturen im IFC-Modell'}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/70 px-4 py-3">
-        <div><h3 className="text-sm font-semibold">{building.name} · Raumtemperaturen</h3><p className="text-xs text-muted-foreground">{simulated ? 'Eine reproduzierbare Präsentationssimulation färbt Räume anhand ihrer IFC GlobalId und Geschosslage.' : 'Nur echte, aktuelle Messwerte mit exakter IFC GlobalId-Zuordnung werden eingefärbt.'}</p></div>
+    {document ? <section className="surface heatmap-map-card" aria-label={simulated ? 'Simulierte Raumtemperaturen im IFC-Modell' : 'Gemessene Raumtemperaturen im IFC-Modell'}>
+      <div className="heatmap-map-header">
+        <div><h3 className="font-heading text-lg font-semibold">{building.name} · Raumtemperaturen</h3><p className="text-xs text-muted-foreground">{simulated ? 'Eine reproduzierbare Präsentationssimulation färbt Räume anhand ihrer IFC GlobalId und Geschosslage.' : 'Raumfarben zeigen aktuelle Messwerte mit exakter IFC-Zuordnung.'}</p></div>
         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${simulated ? 'border-amber-200 bg-amber-50/90 text-amber-900' : 'border-emerald-200 bg-emerald-50/90 text-emerald-800'}`}>{simulated ? 'Simulation · keine Messwerte · nicht gespeichert' : 'Messdaten · feste Skala −10 bis 50 °C'}</span>
       </div>
       <IFCModelFrame document={document} heatmap={roomHeatmap} onHeatStatus={setHeatStatus} />
-      <div className="border-t border-white/70 bg-white/50 px-5 py-4" aria-label="Feste Temperaturskala">
+      <div className="border-t border-border px-5 py-4" aria-label="Feste Temperaturskala">
         <p className="mb-2 flex justify-between text-xs font-medium"><span>Kalt</span><span>{simulated ? 'Simulierte Raumtemperatur · °C' : 'Gemessene Raumtemperatur · °C'}</span><span>Warm</span></p>
         <div className="h-3 rounded-full" style={{ background: HEAT_GRADIENT }} />
         <div className="mt-2 flex justify-between text-[10px] tabular-nums text-muted-foreground">{HEAT_STOPS.map((stop,index)=><span key={stop.value}>{index===0?'≤':index===HEAT_STOPS.length-1?'≥':''}{stop.value}°</span>)}</div>
@@ -240,31 +263,33 @@ export default function HeatMap() {
   const scope = useBuildingScope();
   const selection = useBuildingSelection('bim');
   const [params, setParams] = useSearchParams();
-  const mode = params.get('mode') || 'floors';
+  const mode = MODES.find(item => item.value === params.get('mode'))?.value || 'floors';
   function setMode(value) {
     const next = new URLSearchParams(params);
     next.set('mode', value);
     next.delete('focusRoom');
     setParams(next, { preventScrollReset: true });
   }
-  return <div className="space-y-4">
-    <div className="flex flex-wrap items-start justify-between gap-3">
+  return <div className="heatmap-page space-y-4">
+    <header className="heatmap-header">
       <div>
-        <p className="mb-1 text-xs font-semibold text-primary">{mode === 'campus' ? 'Campus-Simulation' : scope.label}</p>
-        <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">Temperaturverteilung</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Raumtemperaturen im Geschossschnitt und Grundriss ansehen oder eine Simulation öffnen.</p>
+        <h2 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">Temperaturverteilung</h2>
       </div>
-      <div className="inline-flex flex-wrap rounded-2xl border border-white/80 bg-white/65 p-1 shadow-sm backdrop-blur-xl" role="group" aria-label="Heatmap-Modus">
-        <Button type="button" size="sm" variant={mode === "floors" ? "default" : "ghost"} aria-pressed={mode === "floors"} onClick={() => setMode("floors")}>Geschosspläne</Button>
-        <button type="button" aria-pressed={mode==='rooms'} onClick={()=>setMode('rooms')} className={`rounded-xl px-3 py-2 text-xs font-medium transition-colors ${mode==='rooms'?'bg-primary text-primary-foreground shadow-sm':'text-muted-foreground hover:bg-white/70'}`}>Raummesswerte</button>
-        <button type="button" aria-pressed={mode==='room-simulation'} onClick={()=>setMode('room-simulation')} className={`rounded-xl px-3 py-2 text-xs font-medium transition-colors ${mode==='room-simulation'?'bg-primary text-primary-foreground shadow-sm':'text-muted-foreground hover:bg-white/70'}`}>Raumsimulation</button>
-        <button type="button" aria-pressed={mode==='campus'} onClick={()=>setMode('campus')} className={`rounded-xl px-3 py-2 text-xs font-medium transition-colors ${mode==='campus'?'bg-primary text-primary-foreground shadow-sm':'text-muted-foreground hover:bg-white/70'}`}>Campus-Simulation</button>
-      </div>
+      {mode !== 'campus' && (!selection.building || selection.buildings.length > 1) &&
+        <div className="heatmap-building-choice"><BuildingSectionSelect selection={selection} /></div>}
+    </header>
+    <div className="surface heatmap-mode-nav" role="group" aria-label="Heatmap-Modus">
+      {MODES.map(({ value, label, detail, Icon }) => <button key={value} type="button" aria-pressed={value === mode}
+        aria-labelledby={`heatmap-mode-${value}`} aria-describedby={`heatmap-mode-${value}-detail`} onClick={() => setMode(value)}>
+        <Icon aria-hidden="true" />
+        <span className="min-w-0">
+          <strong id={`heatmap-mode-${value}`} className="block text-xs font-semibold sm:text-sm">{label}</strong>
+          <span id={`heatmap-mode-${value}-detail`} className="hidden text-[11px] leading-snug sm:block">{detail}</span>
+        </span>
+      </button>)}
     </div>
-    {mode === 'campus' ? <CampusHeatMap buildingIDs={scope.readable('bim').map(row => row.id).join(',')} /> : <>
-      <BuildingSectionSelect selection={selection} />
-      {selection.building && <BuildingHeatMap key={selection.building.id} building={selection.building} mode={mode} />}
-    </>}
+    {mode === 'campus' ? <CampusHeatMap buildingIDs={scope.readable('bim').map(row => row.id).join(',')} />
+      : selection.building && <BuildingHeatMap key={selection.building.id} building={selection.building} mode={mode} />}
   </div>;
 }
 
@@ -284,10 +309,10 @@ function BuildingHeatMap({ building, mode }) {
     {error && <div role="alert" className="surface flex flex-wrap items-center gap-2 p-4 text-sm text-destructive">
       <p>{error.message}</p><Button variant="outline" size="sm" onClick={refresh}>Erneut laden</Button>
     </div>}
-    {!simulated && <RoomAnomalyList building={building} document={document} structure={structure} temperatures={temperatures} />}
     {mode === 'floors' ? document ? <RoomHeatMap key={document.id} building={building} document={document} measurements={temperatures} />
       : <p role="status" className="surface p-5 text-sm">{loading ? 'IFC-Modell wird gesucht …' : 'Für dieses Gebäude ist kein Modell hinterlegt.'}</p>
       : <RoomDataHeatMap key={document?.id ?? 'no-ifc'} building={building} document={document}
           temperatures={temperatures} modelLoading={loading} simulated={simulated} />}
+    {!simulated && <RoomAnomalyList building={building} document={document} structure={structure} temperatures={temperatures} />}
   </>;
 }
