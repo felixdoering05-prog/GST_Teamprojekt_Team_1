@@ -240,10 +240,24 @@
   padding: clamp(.65rem, 2.5vw, 1.7rem);
 }
 
-.heatmap-plan-scroll svg {
-  display: block;
-  height: auto;
+.heatmap-plan-drawing {
+  position: relative;
   flex: none;
+}
+
+.heatmap-plan-drawing svg,
+.heatmap-plan-field {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.heatmap-plan-drawing svg { position: relative; }
+
+.heatmap-plan-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .heatmap-plan-empty {
@@ -270,23 +284,40 @@
 
 .heatmap-zoom button { width: 2.5rem; height: 2.5rem; border-radius: .65rem; }
 .heatmap-zoom svg { width: .95rem; height: .95rem; }
-.heatmap-wall { stroke: hsl(var(--foreground) / .57); stroke-width: 1.4px; }
+.heatmap-wall { stroke: hsl(var(--foreground) / .8); stroke-width: 1.4px; }
+.heatmap-plan-detail { stroke: hsl(var(--foreground) / .64); stroke-width: .8px; }
 .heatmap-room-shape { cursor: pointer; outline: none; }
-.heatmap-room-fill { transition: fill 150ms, opacity 150ms; }
-.heatmap-room-outline { stroke: #33485a99; stroke-width: 1px; }
-.heatmap-room-shape:hover .heatmap-room-fill { opacity: .8; }
-.heatmap-room-shape:is(:focus-visible, [aria-pressed="true"]) .heatmap-room-outline { stroke: #142a40; stroke-width: 3px; }
+.heatmap-room-hit { fill: transparent; }
+.heatmap-room-hit[data-measured="false"] { fill: hsl(var(--foreground) / .08); }
+.heatmap-room-outline { stroke: hsl(var(--foreground) / .34); stroke-width: .8px; }
+.heatmap-room-shape:hover .heatmap-room-outline { stroke: hsl(var(--foreground) / .75); stroke-width: 1.6px; }
+.heatmap-room-shape:is(:focus-visible, [aria-pressed="true"]) .heatmap-room-outline { stroke: hsl(var(--foreground)); stroke-width: 2.6px; }
 
 .heatmap-room-label {
   fill: #142b40;
   stroke: #f9faf7;
-  stroke-width: .1px;
+  stroke-width: .08px;
   paint-order: stroke fill;
   font-family: var(--font-mono);
   font-weight: 650;
 }
 
 .heatmap-room-value { font-weight: 800; }
+
+.heatmap-unmeasured-swatch {
+  width: .75rem;
+  height: .75rem;
+  flex: none;
+  border: 1px solid hsl(var(--foreground) / .3);
+  border-radius: .2rem;
+  background: hsl(var(--foreground) / .08);
+}
+
+.heatmap-field-note {
+  flex-basis: 100%;
+  color: hsl(var(--muted-foreground));
+  font-size: .72rem;
+}
 
 .heatmap-inspector-heading { padding: .9rem 1rem .75rem; }
 

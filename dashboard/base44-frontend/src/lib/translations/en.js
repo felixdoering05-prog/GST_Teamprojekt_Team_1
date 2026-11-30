@@ -1,6 +1,7 @@
 // Englische Übersetzungen der Web-App, Schlüssel ist der deutsche Text.
 // Fehlt ein Eintrag, bleibt der deutsche Text sichtbar.
 const en = {
+  "Interpoliertes Farbfeld aus Raumwerten": "Interpolated heat field from room readings",
   "Grundriss und 3D-Schnitt": "Floor plan and 3D section",
   "Messwerte im IFC-Modell": "Readings in the IFC model",
   "Beispielwerte im IFC-Modell": "Sample values in the IFC model",

@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Grid2X2, Layers, Maximize, Minus, Plus, RefreshCw, Snowflake, Sun, Thermometer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { floorLevel, matchHeatRooms, roomNumber } from '@/lib/roomHeat';
+import { drawRoomHeatField } from '@/lib/roomHeatField';
 import { readingStatus } from '@/lib/roomAlerts';
-import { ROOM_HEAT_STOPS, ROOM_NO_DATA, roomHeatColor } from '../../../ifc-viewer/room-heat-colors.js';
+import { ROOM_HEAT_STOPS, ROOM_NO_DATA } from '../../../ifc-viewer/room-heat-colors.js';
 import IFCModelFrame from './IFCModelFrame';
 import RoomHeatInspector from './RoomHeatInspector';
 
@@ -48,32 +49,40 @@ function FloorMetrics({ rooms, current, readingsReady, selectedID, onSelect }) {
 
 function FloorPlan({ plan, floorName, rooms, current, selectedID, onSelect }) {
   const [zoom, setZoom] = useState(1);
+  const fieldCanvas = useRef(null);
+  const [, , width, height] = plan.viewBox;
+  useEffect(() => { drawRoomHeatField(fieldCanvas.current, plan, current); }, [plan, current]);
+
   return <div className="heatmap-plan">
     <div className="heatmap-plan-scroll" role="region" aria-label="Grundriss verschieben" tabIndex={zoom > 1 ? 0 : undefined}>
-      <svg viewBox={plan.viewBox.join(' ')} role="group" aria-label={`Grundriss ${floorName} mit Raumtemperaturen`}
-        style={{ width: `${zoom * 100}%`, maxHeight: `${zoom * 26}rem` }}>
-        <path d={plan.walls} className="heatmap-wall" fill="none" vectorEffect="non-scaling-stroke" aria-hidden="true" />
-        {plan.rooms.map(room => {
-          const label = rooms[room.id]?.label || room.number || `IFC-Raum ${room.id}`;
-          const code = rooms[room.id]?.planLabel;
-          const value = current[room.id]?.value;
-          const [x, y] = room.label;
-          const [left, top, right, bottom] = room.bounds;
-          const showValue = Number.isFinite(value) && right - left > 3.2 && bottom - top > 2.5;
-          return <g key={room.id} role="button" tabIndex={0} aria-pressed={selectedID === room.id}
-            aria-label={`${label} · ${Number.isFinite(value) ? displayTemperature(value) : 'Kein aktueller Messwert'}`}
-            onClick={() => onSelect(room.id)} onKeyDown={event => {
-              if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(room.id); }
-            }} className="heatmap-room-shape">
-            <path d={room.path} fill={roomHeatColor(value)} className="heatmap-room-fill" />
-            <path d={room.outline} fill="none" className="heatmap-room-outline" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-            {code && <text x={x} y={showValue ? y - .38 : y} textAnchor="middle" dominantBaseline="central"
-              fontSize=".7" className="heatmap-room-label" pointerEvents="none">{code}</text>}
-            {showValue && <text x={x} y={code ? y + .5 : y} textAnchor="middle" dominantBaseline="central"
-              fontSize=".73" className="heatmap-room-label heatmap-room-value" pointerEvents="none">{degrees.format(value)}°</text>}
-          </g>;
-        })}
-      </svg>
+      <div className="heatmap-plan-drawing" style={{ width: `${zoom * 100}%`, maxWidth: `${zoom * 26 * width / height}rem`, aspectRatio: width / height }}>
+        <canvas ref={fieldCanvas} className="heatmap-plan-field" aria-hidden="true" />
+        <svg viewBox={plan.viewBox.join(' ')} role="group" aria-label={`Grundriss ${floorName} mit Raumtemperaturen`}>
+          <path d={plan.walls} className="heatmap-wall" fill="none" vectorEffect="non-scaling-stroke" aria-hidden="true" />
+          {plan.details && <path d={plan.details} className="heatmap-plan-detail" fill="none" vectorEffect="non-scaling-stroke" aria-hidden="true" />}
+          {plan.rooms.map(room => {
+            const label = rooms[room.id]?.label || room.number || `IFC-Raum ${room.id}`;
+            const code = rooms[room.id]?.planLabel;
+            const value = current[room.id]?.value;
+            const measured = Number.isFinite(value);
+            const [x, y] = room.label;
+            const [left, top, right, bottom] = room.bounds;
+            const showValue = measured && right - left > 3.2 && bottom - top > 2.5;
+            return <g key={room.id} role="button" tabIndex={0} aria-pressed={selectedID === room.id}
+              aria-label={`${label} · ${measured ? displayTemperature(value) : 'Kein aktueller Messwert'}`}
+              onClick={() => onSelect(room.id)} onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(room.id); }
+              }} className="heatmap-room-shape">
+              <path d={room.path} className="heatmap-room-hit" data-measured={measured} pointerEvents="all" />
+              <path d={room.outline} fill="none" className="heatmap-room-outline" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+              {code && <text x={x} y={showValue ? y - .38 : y} textAnchor="middle" dominantBaseline="central"
+                fontSize=".7" className="heatmap-room-label" pointerEvents="none">{code}</text>}
+              {showValue && <text x={x} y={code ? y + .5 : y} textAnchor="middle" dominantBaseline="central"
+                fontSize=".73" className="heatmap-room-label heatmap-room-value" pointerEvents="none">{degrees.format(value)}°</text>}
+            </g>;
+          })}
+        </svg>
+      </div>
     </div>
     <div className="heatmap-zoom" role="group" aria-label="Grundriss zoomen">
       <Button type="button" variant="ghost" size="icon" aria-label="Verkleinern" disabled={zoom === 1} onClick={() => setZoom(value => value - .25)}>
@@ -191,13 +200,14 @@ export default function RoomHeatMap({ building, document, measurements }) {
             </div>
           </div>
           <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="h-3 w-3 shrink-0 rounded-sm border border-slate-400" style={{ background: ROOM_NO_DATA }} />Kein aktueller Messwert
+            <span className="heatmap-unmeasured-swatch" style={showModel ? { background: ROOM_NO_DATA } : undefined} />Kein aktueller Messwert
           </span>
           {measurements.isEnabled && <Button variant="outline" size="sm" className="gap-2" onClick={() => measurements.refetch()}
             disabled={measurements.isFetching}><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />Messwerte aktualisieren</Button>}
           {measurements.isLoading && <p role="status" className="text-xs text-muted-foreground">Raumtemperaturen werden geladen …</p>}
           {!measurements.isEnabled && <p className="text-xs text-muted-foreground">Für dieses Konto sind keine Messwerte freigegeben.</p>}
           {measurements.error && <p role="alert" className="text-xs text-destructive">{measurements.error.message}</p>}
+          {plan && !showModel && Object.keys(current).length > 0 && <p className="heatmap-field-note">Interpoliertes Farbfeld aus Raumwerten</p>}
         </footer>
       </section>
       <RoomHeatInspector key={floor?.id ?? 'loading'} buildingID={building.id} floor={floor} rooms={rooms}
