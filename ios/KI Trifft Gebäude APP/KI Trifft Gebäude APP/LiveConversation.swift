@@ -244,7 +244,7 @@ nonisolated final class LiveAudioEngine: @unchecked Sendable {
                 await account.refreshAIPreferences()
                 guard self.generation == ticket, account.user?.id == owner else { return }
                 guard account.aiPreferences.active else { throw APIError(status: 403, message: "Aktiviere KI einmal in deinen KI-Einstellungen.") }
-                let start: Start = try await account.request("buildings/\(building.id)/voice/live?transport=websocket", method: "POST", body: [:], headers: ["X-Request-ID": UUID().uuidString], timeout: 25)
+                let start: Start = try await account.request("buildings/\(building.id)/voice/live?transport=websocket&room_climate=1", method: "POST", body: [:], headers: ["X-Request-ID": UUID().uuidString], timeout: 25)
                 self.lease = start.session_id
                 guard self.generation == ticket else { await self.closeLease(); return }
                 if start.signed_url == nil && start.token != nil {
@@ -479,7 +479,8 @@ struct BuildingVoiceView: View {
     @State private var showConsent = false
     @State private var showInfo = false
     @State private var pushToTalk = false
-    private var consentKey: String { "d21.voice.liveConsent.\(account.user?.id ?? -1)" }
+    /// Version 2: Raumnamen und Raumwerte gehen mit. Wer nur dem alten Text zugestimmt hat, wird einmal neu gefragt.
+    private var consentKey: String { "d21.voice.liveConsent2.\(account.user?.id ?? -1)" }
 
     var body: some View {
         Group {
@@ -620,7 +621,7 @@ struct LiveVoiceConsentSheet: View {
                     Text("So funktioniert das Gespräch").font(.title2.bold())
                     row("mic", "Mikrofon nur während des Gesprächs", "Es läuft ab „Gespräch starten“ bis „Beenden“, höchstens 2 Minuten. Beim Verlassen der Ansicht oder der App wird sofort aufgelegt.")
                     row("lock.fill", "Verschlüsselte Live-Übertragung", "Deine Stimme wird per verschlüsselter WebSocket-Verbindung (TLS) direkt an ElevenLabs übertragen. Der Projektserver prüft vorher Freigabe, Gebäudezugang und Kontingent und stellt eine kurzlebige Zugangsadresse aus.")
-                    row("building.2", "Begrenzter Gebäudekontext", "Nala erhält Gebäudename, regionale Wetterwerte, deine freigegebenen Lampen und die Namen der zuletzt hochgeladenen Dateien – keine Adresse und keine Dateiinhalte.")
+                    row("building.2", "Begrenzter Gebäudekontext", tr("Nala erhält Gebäudename, Raumnamen mit Geschoss und aktuellen Raumwerten (Temperatur, Luftfeuchte, CO₂, Messzeit), regionale Wetterwerte, deine freigegebenen Lampen und die Namen der zuletzt hochgeladenen Dateien – keine Adresse und keine Dateiinhalte. Diese Angaben gehen an ElevenLabs und dessen Sprachmodell (Google Gemini). Raumwerte nur, wenn du Räume und Sensoren sehen darfst."))
                     row("memorychip", "Nichts auf dem iPhone gespeichert", "Audio wird nur gestreamt. Das Gesprächsprotokoll siehst du während des Gesprächs; ElevenLabs verarbeitet Audio und Text nach eigenen Bedingungen.")
                     row("lightbulb", "Geräte nur mit Bestätigung", "Simulierte Geräte werden erst nach deinem Tipp auf „Bestätigen“ geschaltet. Lampen nur im Rahmen deiner Rechte.")
                     row("gauge.with.dots.needle.33percent", "Begrenztes Kontingent", "Pro Konto 10 Gespräche in 24 Stunden.")

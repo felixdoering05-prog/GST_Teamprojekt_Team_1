@@ -17,7 +17,7 @@ Diese Übersicht ergänzt [gemini-gebaeudeassistent.md](gemini-gebaeudeassistent
 | **Lampen im Chat** | dazu die für dieses Konto freigegebenen Home-Assistant-Lampen im Gebäude. Voraussetzung: Gerätesteuerung im Profil eingeschaltet. | `light_actions`. Der Server schaltet nur, wenn die Frage ein Schaltverb und den Lampen- oder Raumnamen enthält; Home Assistant bestätigt den neuen Zustand. |
 | **Modellbefehl** | nur die erlaubten Aktionen und Ziele, keine Gebäudedaten | ein Vorschlag (ausblenden, einfärben oder zurücksetzen) für Wände, Türen, Fenster usw. Er wird erst nach Vorschau und Bestätigung im Modell gespeichert. |
 | **Messwertanalyse** | zusammengefasste Messwerte (min, max, Mittel) einer Quelle (echt oder Demo) und die Grenzwerte | Antwort in den Abschnitten Beobachtung, Unsicherheit und nächster Schritt |
-| **Live-Sprache** (ElevenLabs, nicht Gemini) | IFC-Zahlen, Wetter, freigegebene Lampen, Dateinamen | Gespräch; Lampen nur über das Werkzeug `control_lights` |
+| **Live-Sprache** (ElevenLabs, nicht Gemini) | IFC-Zahlen, Wetter, freigegebene Lampen, Dateinamen; ab App 1.0.156 nach Zustimmung Raumwerte vom Gesprächsbeginn | Gespräch; Lampen nur über das Werkzeug `control_lights` |
 
 ## Neu: lesende Werkzeuge im Chat
 

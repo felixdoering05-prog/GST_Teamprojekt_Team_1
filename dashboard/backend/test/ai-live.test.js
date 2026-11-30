@@ -69,3 +69,23 @@ test('live voice gets IFC count without transmitting room names',async()=>{
  assert.equal((await req(outsider,base(),'POST',{})).status,404);
  await db.query('DELETE FROM app_documents WHERE id=$1',[doc.id]);await clear();
 });
+
+test('room values reach voice only when the app asks for them and the role may see sensors and rooms',async()=>{
+ await clear();const {service}=require('../src/twin'),api=service(db,owner.id).entities,own={building_id:String(building),source:'real'};
+ const room=await api.Room.create({...own,name:'Seminarraum',room_code:'1.14'});
+ const sensor=await api.Sensor.create({...own,sensor_code:'T1',name:'T1',metric:'temperature',unit:'°C',status:'aktiv',room_id:room.id});
+ await api.Measurement.create({...own,sensor_id:sensor.id,sensor_code:'T1',metric:'temperature',unit:'°C',value:17.4,measured_at:new Date().toISOString(),quality:'ok'});
+ const start=async(user,query)=>{await clear();const reply=await req(user,base()+query,'POST',{});assert.equal(reply.status,200);return JSON.parse(reply.data.dynamic_variables.building_context);};
+ const old=await start(owner,'');assert.equal(old.room_climate,undefined);assert.equal(JSON.stringify(old).includes('Seminarraum'),false);
+ const now=await start(owner,'?room_climate=1');assert.equal(now.room_climate.metrics[0].lowest[0].room,'1.14 Seminarraum');assert.equal(now.room_climate.metrics[0].lowest[0].value,17.4);assert.match(now.limitations,/room_climate/);assert.equal(JSON.stringify(now).includes('PRIVATE ADDRESS'),false);
+ const guest=(await db.query("INSERT INTO app_users(name,email,password_hash) VALUES('Gast','gast@example.test','unused') RETURNING id")).rows[0];guest.token=randomBytes(32).toString('hex');
+ await db.query("INSERT INTO app_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 day')",[createHash('sha256').update(guest.token).digest('hex'),guest.id]);
+ await toggle(guest,true);
+ for(const blocked of ['sensors','structure']){
+  const permissions={assistant:'edit',buildings:'edit',settings:'edit',sensors:'edit',structure:'edit',[blocked]:'none'};
+  const role=(await db.query('INSERT INTO app_building_roles(building_id,role_key,name,sort_order,permissions) VALUES($1,$2,$2,(SELECT COALESCE(max(sort_order),0)+1 FROM app_building_roles WHERE building_id=$1),$3) RETURNING id',[building,'ohne-'+blocked,JSON.stringify(permissions)])).rows[0];
+  await db.query("INSERT INTO app_building_members(building_id,user_id,status,role_id) VALUES($1,$2,'accepted',$3) ON CONFLICT(building_id,user_id) DO UPDATE SET role_id=EXCLUDED.role_id",[building,guest.id,role.id]);
+  assert.equal((await start(guest,'?room_climate=1')).room_climate,undefined);
+ }
+ await clear();
+});

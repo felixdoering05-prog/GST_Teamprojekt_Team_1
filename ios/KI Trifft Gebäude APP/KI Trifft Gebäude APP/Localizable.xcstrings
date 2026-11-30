@@ -3169,18 +3169,18 @@
         }
       }
     },
-    "Ausschalten sperrt neue KI-Anfragen. Bereits übermittelte Daten können dadurch nicht zurückgerufen werden. Die Live-Sprachfunktion ist in diesem Test-Build nicht verfügbar.": {
+    "Ausschalten sperrt neue KI-Anfragen. Bereits übermittelte Daten können dadurch nicht zurückgerufen werden.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ausschalten sperrt neue KI-Anfragen. Bereits übermittelte Daten können dadurch nicht zurückgerufen werden. Die Live-Sprachfunktion ist in diesem Test-Build nicht verfügbar."
+            "value": "Ausschalten sperrt neue KI-Anfragen. Bereits übermittelte Daten können dadurch nicht zurückgerufen werden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turning off blocks new AI requests. Data already sent cannot be recalled. Live voice is not available in this test build."
+            "value": "Turning off blocks new AI requests. Data already sent cannot be recalled."
           }
         }
       }
@@ -5190,18 +5190,18 @@
         }
       }
     },
-    "Deine bewusst gestarteten Text-KI-Anfragen werden mit begrenzten Gebäudedaten an Google Gemini gesendet. Diese externe Testversion enthält kein Live-Sprach-SDK und überträgt kein Mikrofon-Audio.": {
+    "Deine bewusst gestarteten Text-KI-Anfragen werden mit begrenzten Gebäudedaten an Google Gemini gesendet. Beim Sprachgespräch gehen Mikrofon-Audio und begrenzte Gebäudedaten an ElevenLabs. Vor dem ersten Gespräch zeigt die App, welche Daten das sind, und fragt nach deiner Zustimmung.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine bewusst gestarteten Text-KI-Anfragen werden mit begrenzten Gebäudedaten an Google Gemini gesendet. Diese externe Testversion enthält kein Live-Sprach-SDK und überträgt kein Mikrofon-Audio."
+            "value": "Deine bewusst gestarteten Text-KI-Anfragen werden mit begrenzten Gebäudedaten an Google Gemini gesendet. Beim Sprachgespräch gehen Mikrofon-Audio und begrenzte Gebäudedaten an ElevenLabs. Vor dem ersten Gespräch zeigt die App, welche Daten das sind, und fragt nach deiner Zustimmung."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text AI requests you start deliberately are sent to Google Gemini with limited building data. This external test version contains no live voice SDK and sends no microphone audio."
+            "value": "Text AI requests you start deliberately are sent to Google Gemini with limited building data. During a voice conversation, microphone audio and limited building data go to ElevenLabs. Before the first conversation the app shows which data this is and asks for your consent."
           }
         }
       }
@@ -15037,6 +15037,22 @@
         }
       }
     },
+    "Nala erhält Gebäudename, Raumnamen mit Geschoss und aktuellen Raumwerten (Temperatur, Luftfeuchte, CO₂, Messzeit), regionale Wetterwerte, deine freigegebenen Lampen und die Namen der zuletzt hochgeladenen Dateien – keine Adresse und keine Dateiinhalte. Diese Angaben gehen an ElevenLabs und dessen Sprachmodell (Google Gemini). Raumwerte nur, wenn du Räume und Sensoren sehen darfst.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nala erhält Gebäudename, Raumnamen mit Geschoss und aktuellen Raumwerten (Temperatur, Luftfeuchte, CO₂, Messzeit), regionale Wetterwerte, deine freigegebenen Lampen und die Namen der zuletzt hochgeladenen Dateien – keine Adresse und keine Dateiinhalte. Diese Angaben gehen an ElevenLabs und dessen Sprachmodell (Google Gemini). Raumwerte nur, wenn du Räume und Sensoren sehen darfst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nala receives the building name, room names with floor and current room values (temperature, humidity, CO₂, time of measurement), regional weather values, your shared lamps and the names of recently uploaded files – no address and no file contents. This information goes to ElevenLabs and its language model (Google Gemini). Room values only if you are allowed to see rooms and sensors."
+          }
+        }
+      }
+    },
     "Nala hat die Fotos ausgewertet": {
       "localizations": {
         "de": {
@@ -20011,18 +20027,18 @@
         }
       }
     },
-    "Text-KI: Frage, begrenzte private KI-Historie, Gebäudename/Adresse, Dateinamen und Modell-Typzahlen; bei Messwertanalyse zusammengefasste ausgewählte Werte sowie bewusst geladene Wettermodellwerte mit Quelle und Abrufzeit. Plananalyse ist eine getrennte Freigabe je Gebäude: aktivierte neue Planbilder und PDFs sowie selbst ausgewählte Altdateien werden vollständig an Google Gemini gesendet. Ohne diese Freigabe werden keine Datei-Inhalte automatisch übertragen. Anbieter verarbeiten Daten nach ihren Bedingungen. Es wird kein eigenes Modell trainiert.": {
+    "Text-KI: Frage, begrenzte private KI-Historie, Gebäudename/Adresse, Dateinamen und Modell-Typzahlen; bei Messwertanalyse zusammengefasste ausgewählte Werte, bei Fragen zum Raumklima Raumnamen mit Geschoss und aktuellen Raumwerten sowie bewusst geladene Wettermodellwerte mit Quelle und Abrufzeit. Plananalyse ist eine getrennte Freigabe je Gebäude: aktivierte neue Planbilder und PDFs sowie selbst ausgewählte Altdateien werden vollständig an Google Gemini gesendet. Ohne diese Freigabe werden keine Datei-Inhalte automatisch übertragen. Anbieter verarbeiten Daten nach ihren Bedingungen. Es wird kein eigenes Modell trainiert.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text-KI: Frage, begrenzte private KI-Historie, Gebäudename/Adresse, Dateinamen und Modell-Typzahlen; bei Messwertanalyse zusammengefasste ausgewählte Werte sowie bewusst geladene Wettermodellwerte mit Quelle und Abrufzeit. Plananalyse ist eine getrennte Freigabe je Gebäude: aktivierte neue Planbilder und PDFs sowie selbst ausgewählte Altdateien werden vollständig an Google Gemini gesendet. Ohne diese Freigabe werden keine Datei-Inhalte automatisch übertragen. Anbieter verarbeiten Daten nach ihren Bedingungen. Es wird kein eigenes Modell trainiert."
+            "value": "Text-KI: Frage, begrenzte private KI-Historie, Gebäudename/Adresse, Dateinamen und Modell-Typzahlen; bei Messwertanalyse zusammengefasste ausgewählte Werte, bei Fragen zum Raumklima Raumnamen mit Geschoss und aktuellen Raumwerten sowie bewusst geladene Wettermodellwerte mit Quelle und Abrufzeit. Plananalyse ist eine getrennte Freigabe je Gebäude: aktivierte neue Planbilder und PDFs sowie selbst ausgewählte Altdateien werden vollständig an Google Gemini gesendet. Ohne diese Freigabe werden keine Datei-Inhalte automatisch übertragen. Anbieter verarbeiten Daten nach ihren Bedingungen. Es wird kein eigenes Modell trainiert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text AI: question, limited private AI history, building name/address, file names and model type counts; for reading analysis, summarised selected values and deliberately loaded weather model values with source and retrieval time. Plan analysis is a separate permission per building: activated new plan images and PDFs as well as old files you select are sent in full to Google Gemini. Without this permission no file contents are sent automatically. Providers process data according to their terms. No model of our own is trained."
+            "value": "Text AI: question, limited private AI history, building name/address, file names and model type counts; for reading analysis, summarised selected values, for indoor climate questions room names with floor and current room values, and deliberately loaded weather model values with source and retrieval time. Plan analysis is a separate permission per building: activated new plan images and PDFs as well as old files you select are sent in full to Google Gemini. Without this permission no file contents are sent automatically. Providers process data according to their terms. No model of our own is trained."
           }
         }
       }

@@ -5,7 +5,8 @@ const { PGlite } = require('@electric-sql/pglite');
 const { randomBytes, createHash } = require('node:crypto');
 const { initAccounts, accountRouter } = require('../src/accounts');
 const { service } = require('../src/twin');
-const { bucketSeries, liveClimate, climateHistory } = require('../src/live-climate');
+const { runTool } = require('../src/assistant-tools');
+const { bucketSeries, climateOverview, liveClimate, climateHistory } = require('../src/live-climate');
 
 const NOW = Date.now(), MINUTE = 60000, HOUR = 60 * MINUTE, ROOMS = 80;
 const iso = time => new Date(time).toISOString();
@@ -140,4 +141,30 @@ test('buckets average each group first so many samples do not outweigh one room'
     { group: 'b', metric: 'temperature', bucket: 0, sum: 30, count: 1 },
   ]);
   assert.deepEqual(series.temperature, [{ time: '1970-01-01T00:00:00.000Z', avg: 25, min: 20, max: 30, count: 2 }]);
+});
+
+test('overview ranks rooms for Nala, ignores outdated values and hides internal codes', () => {
+  const value = (v, stale = false) => [{ metric: 'temperature', value: v, measured_at: '2026-11-30T10:00:00.000Z', stale }];
+  const live = { generated_at: 'x', floors: [{ id: 'f', name: 'EG' }], thresholds: { temperature: { warning_min: 19, warning_max: 26 } }, rooms: [
+    { name: 'Labor', room_code: '0.02', floor_id: 'f', values: value(27) }, { name: 'Lager', room_code: 'ROOM-ab12', floor_id: null, values: value(17.4) },
+    { name: 'Alt', room_code: '9', floor_id: 'f', values: value(2, true) }, { name: 'Leer', room_code: '8', floor_id: 'f', values: [] }, { name: 'Büro', room_code: '0.03', floor_id: 'f', values: value(21) }] };
+  const t = climateOverview(live).metrics[0];
+  assert.deepEqual([t.lowest[0].room, t.lowest[0].value, t.highest[0].room, t.highest[0].floor], ['Lager', 17.4, '0.02 Labor', 'EG']);
+  assert.deepEqual([t.rooms_current, t.rooms_outdated, t.below_target, t.above_target, t.average], [3, 1, 1, 1, 21.8]);
+  assert.equal(JSON.stringify(t).includes('Alt'), false);
+  assert.deepEqual(climateOverview(live, { room: 'büro', floor: 'eg' }).metrics[0].rooms, [['0.03 Büro', 'EG', 21]]);
+  assert.deepEqual(climateOverview(live, { metric: 'co2' }).metrics, []);
+});
+
+test('chat tool finds all 80 rooms within the size limit and needs read access', async () => {
+  const run = (user, args = {}) => runTool(db, { user: user.id, building: building.id }, 'room_climate', args);
+  const result = await run(owner, { metric: 'temperature' });
+  assert.equal(result.truncated, undefined);
+  assert.equal(result.metrics[0].rooms_current, ROOMS);
+  assert.equal(result.metrics[0].rooms.length, ROOMS);
+  assert.ok((await run(outsider)).error);
+  const guest = (await db.query("INSERT INTO app_users(name,email,password_hash) VALUES('Gast','gast@example.test','unused') RETURNING id")).rows[0];
+  const role = (await db.query("INSERT INTO app_building_roles(building_id,role_key,name,sort_order,permissions) VALUES($1,'gast','Gast',90,$2) RETURNING id", [building.id, JSON.stringify({ assistant: 'edit', buildings: 'read', structure: 'read', sensors: 'none' })])).rows[0];
+  await db.query("INSERT INTO app_building_members(building_id,user_id,status,role_id) VALUES($1,$2,'accepted',$3)", [building.id, guest.id, role.id]);
+  assert.match((await run(guest)).error, /Leserechte/);
 });

@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 30. November 2026 – Nala kennt die Raumwerte (iPhone 1.0.156)
+
+- Im Sprachgespräch beantwortet Nala Fragen wie „Welcher Raum ist am kältesten?“ mit den Raumwerten vom Gesprächsbeginn. Die Ranglisten sortiert der Server. Veraltete Werte zählen nicht mit.
+- Im Textchat gibt es dafür das neue Werkzeug `room_climate` für alle Räume, mit Filter nach Messgröße, Raum und Geschoss. `measurements` nennt weiterhin höchstens 20 Sensoren.
+- Datenschutz: Raumnamen und Raumwerte gehen nur an ElevenLabs, wenn die App sie anfordert. Die App zeigt die geänderten Angaben und fragt vorher einmal neu nach der Zustimmung. Ältere App-Versionen fordern sie nicht an. Das Konto muss außerdem Räume und Sensoren sehen dürfen. Hinweise in App und Web sind angepasst, veraltete Aussagen zur fehlenden Sprachfunktion entfernt.
+
 ## 30. November 2026 – iPhone: Raumklima live für viele Sensoren
 
 - Neues Dashboard **Raumklima live** je Gebäude: Durchschnitt und Spanne, Filter für zu kalt, zu warm, im Bereich und veraltet, auffällige Räume, 24-Stunden-Verlauf und alle Räume als Kacheln je Geschoss mit Suche. Im Zielbereich bleiben die Kacheln blass, erst Abweichungen sind kräftig gefärbt und haben ein Symbol.
