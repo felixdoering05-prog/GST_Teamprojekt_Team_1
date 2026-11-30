@@ -203,8 +203,10 @@ async function open() {
   // Defect markers (native app only); a tap on a marker opens the defect, a tap on geometry offers
   // "report a defect here" with the hit point in model coordinates.
   const issues = heatMode || previewMode || !window.webkit?.messageHandlers?.ifcIssueRequest ? null : createIssueMarkers(root);
+  let sensorLabels;
   function pick(x, y) {
     if(heatMode)return;
+    if (sensorLabels?.hit(x, y)) return;
     ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera);
     cancelCommand();
     const issueID = issues?.hit(ray);
@@ -316,17 +318,22 @@ async function open() {
   }
   // Messwerte echter Raumsensoren (z. B. ESP32 + BME280) als Popup über dem zugeordneten IFC-Raum.
   if (!heatMode && !previewMode && window.webkit?.messageHandlers?.ifcSensorRequest && roomAnchors.size) {
-    const sensorLabels = createSensorLabels(scene, roomAnchors);
+    sensorLabels = createSensorLabels(document.body, roomAnchors, camera, {
+      onOpen: id => window.webkit?.messageHandlers?.ifcSensorRequest?.postMessage({ room_id: id }), changed: render,
+    });
+    // Nach jedem Bild: Die Pillen folgen Kamera und Raum und überdecken sich nie.
+    scene.onAfterRender = () => sensorLabels.update();
     const legend = document.createElement('div'); legend.id = 'climate-legend'; legend.hidden = true; legend.setAttribute('role', 'status'); document.body.append(legend);
     const climate = createRoomClimate(scene, roomGeoms, legend);
     window.d21SetRoomSensors = list => { sensorLabels.set(list); climate.setSensors(list); render(); };
     // Vom nativen Werkzeugmenü: 'temperature' | 'humidity' | 'co2' | null.
-    window.d21SetClimate = metric => { const n = climate.setMetric(metric); render(); return n; };
+    window.d21SetClimate = metric => { const n = climate.setMetric(metric); sensorLabels.setMetric(metric); render(); return n; };
+    window.d21ShowSensorLabels = on => { sensorLabels.setEnabled(on); render(); };
     const requestSensors = () => { if (!destroyed && !document.hidden) window.webkit?.messageHandlers?.ifcSensorRequest?.postMessage('load'); };
     requestSensors();
     const sensorTimer = setInterval(requestSensors, 30000);
     document.addEventListener('visibilitychange', requestSensors);
-    window.addEventListener('pagehide', () => { clearInterval(sensorTimer); sensorLabels.dispose(); climate.dispose(); delete window.d21SetClimate; }, { once: true });
+    window.addEventListener('pagehide', () => { clearInterval(sensorTimer); sensorLabels.dispose(); climate.dispose(); delete window.d21SetClimate; delete window.d21ShowSensorLabels; }, { once: true });
   }
   // The smart-home overlay is retired from the viewer; device control lives under Geräte.
   document.querySelector('#modes')?.remove(); document.querySelector('#home')?.remove();

@@ -155,6 +155,8 @@ struct IFCLibraryView: View {
     }
 }
 
+private struct ClimateRoomTarget: Identifiable { let id: String }
+
 struct IFCStoredModelView: View {
     let url: URL
     var smartHome = false
@@ -172,10 +174,12 @@ struct IFCStoredModelView: View {
     @State private var picked: BuildingIssue.Point?
     @State private var reportAt: IssueLocation?
     @State private var openIssue: BuildingIssue?
+    @State private var climateRoom: ClimateRoomTarget?
     private var building: Building? { account?.buildings.first { $0.id == buildingID } }
     var body: some View {
         IFCWebView(modelURL: url, account: account, buildingID: buildingID, documentID: documentID, controller: viewer,
-                   onIssue: { id in Task { await showIssue(id) } }, onPick: { point in withAnimation(.snappy) { picked = point } }).id(reload)
+                   onIssue: { id in Task { await showIssue(id) } }, onPick: { point in withAnimation(.snappy) { picked = point } },
+                   onRoom: { climateRoom = ClimateRoomTarget(id: $0) }).id(reload)
         .overlay(alignment: .topLeading) {
             // Top left: the component panel of the web view occupies the bottom edge.
             if let picked, let documentID {
@@ -189,6 +193,9 @@ struct IFCStoredModelView: View {
             if let account, let building {
                 IssueReportSheet(building: building, account: account, location: reportAt) { _ in picked = nil; viewer.refreshIssues() }
             }
+        }
+        .sheet(item: $climateRoom) { room in
+            if let account, let building { RoomClimateSheet(building: building, account: account, roomID: room.id) }
         }
         .sheet(item: $openIssue) { issue in
             if let account, let building {
@@ -281,6 +288,9 @@ struct IFCFloatingControls: View {
                 Button("Farben zurücksetzen", systemImage: "paintbrush") { viewer.click("reset-colors") }
                 Button("Sonne & Schatten", systemImage: "sun.max") { viewer.showSun = true }
                 Section("Raumklima") {
+                    Button { viewer.setLabels(!viewer.labels) } label: {
+                        if viewer.labels { Label("Messwerte ausblenden", systemImage: "tag.slash") } else { Label("Messwerte anzeigen", systemImage: "tag") }
+                    }
                     climateButton("Temperatur", "thermometer.medium", "temperature")
                     climateButton("Luftfeuchte", "humidity", "humidity")
                     climateButton("CO₂", "aqi.medium", "co2")
@@ -395,6 +405,9 @@ private enum IFCError: LocalizedError {
               let alt = value["altitude"] as? Int, let az = value["azimuth"] as? Int else { return nil }
         return (alt, az)
     }
+    /// Wert-Schilder über den Räumen.
+    @Published private(set) var labels = true
+    func setLabels(_ on: Bool) { labels = on; web?.evaluateJavaScript("window.d21ShowSensorLabels?.(\(on))") }
     /// Raumklima-Einfärbung: Temperatur, Luftfeuchte, CO₂ oder aus (nil).
     @Published private(set) var climate: String?
     func setClimate(_ metric: String?) {
@@ -417,7 +430,9 @@ struct IFCWebView: UIViewRepresentable {
     /// Defect markers: tap on a marker (issue id) and tap on geometry (model point, nil = empty space).
     var onIssue: ((Int) -> Void)? = nil
     var onPick: ((BuildingIssue.Point?) -> Void)? = nil
-    func makeCoordinator() -> Coordinator { let c = Coordinator(modelURL: modelURL, account: account, buildingID: buildingID, documentID: documentID, heat:heat); c.onRooms = onRooms; c.onIssue = onIssue; c.onPick = onPick; return c }
+    /// Offene Messwert-Karte angetippt (Raum-ID).
+    var onRoom: ((String) -> Void)? = nil
+    func makeCoordinator() -> Coordinator { let c = Coordinator(modelURL: modelURL, account: account, buildingID: buildingID, documentID: documentID, heat:heat); c.onRooms = onRooms; c.onIssue = onIssue; c.onPick = onPick; c.onRoom = onRoom; return c }
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -462,6 +477,7 @@ struct IFCWebView: UIViewRepresentable {
         var sensorTask: Task<Void, Never>?
         var onIssue: ((Int) -> Void)?
         var onPick: ((BuildingIssue.Point?) -> Void)?
+        var onRoom: ((String) -> Void)?
         init(modelURL: URL, account: AccountModel?, buildingID: Int?, documentID: Int?, heat:HeatPresentation? = nil) { self.heat=heat;self.modelURL = modelURL; self.account = account; self.buildingID = buildingID; self.documentID = documentID }
         @MainActor func sendHeat(_ web:WKWebView) {
             guard let heat,heatReady else{return}
@@ -563,6 +579,10 @@ struct IFCWebView: UIViewRepresentable {
         func sensorRequest(_ message: WKScriptMessage) {
             guard message.frameInfo.isMainFrame, let web = message.webView, web.url?.scheme == "d21ifc", web.url?.host == "viewer",
                   let account, let documentID else { return }
+            if let body = message.body as? [String: Any] {
+                if let room = body["room_id"] as? String, room.range(of: "^[A-Za-z0-9_-]{1,100}$", options: .regularExpression) != nil { onRoom?(room) }
+                return
+            }
             sensorTask?.cancel()
             sensorTask = Task { @MainActor [weak web] in
                 guard let overlay: RoomSensorOverlay = try? await account.request("documents/\(documentID)/sensor-overlay"), !Task.isCancelled, let web else { return }

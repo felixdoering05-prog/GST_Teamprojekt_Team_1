@@ -65,6 +65,8 @@ async function initVilisto(db) {
     twin_id TEXT,
     PRIMARY KEY(building_id, customer_id, thermostat_id, measured_at))`);
   await db.query('CREATE INDEX IF NOT EXISTS app_vilisto_samples_twin ON app_vilisto_samples(building_id, measured_at) WHERE twin_id IS NOT NULL');
+  // Verläufe im Live-Raumklima: alle Thermostate eines Gebäudes in einem Zeitraum.
+  await db.query('CREATE INDEX IF NOT EXISTS app_vilisto_samples_time ON app_vilisto_samples(building_id, measured_at)');
   await db.query(`CREATE TABLE IF NOT EXISTS app_vilisto_state(
     building_id INTEGER PRIMARY KEY REFERENCES app_buildings(id) ON DELETE CASCADE,
     last_attempt_at TIMESTAMPTZ,

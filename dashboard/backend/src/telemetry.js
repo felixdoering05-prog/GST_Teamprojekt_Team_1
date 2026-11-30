@@ -4,6 +4,7 @@ const {accessibleBuilding,findBuildingRoom,validRoomID}=require('./collaboration
 const {can}=require('./team-permissions');
 const {service}=require('./twin');
 const {mergeThresholds,METRIC_META}=require('./twin/thresholdRules');
+const {liveClimate,climateHistory,RANGES}=require('./live-climate');
 const {haTelemetry,haRoomTemperatures,haRoomClimate}=require('./ha-import');
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
@@ -185,6 +186,20 @@ function telemetryRouter(db,requireAccount){
   const building=await accessibleBuilding(db,req.params.telemetryBuilding,req.account.id);
   if(!building)return res.status(404).json({error:'Gebäude nicht gefunden.'});
   res.json(await roomTemperatures(db,building));
+ }));
+ // Live-Raumklima: alle Räume auf einmal und verdichtete Verläufe (Gebäude oder ein Raum).
+ r.get(base+'/live',wrap(async(req,res)=>{
+  const building=await accessibleBuilding(db,req.params.telemetryBuilding,req.account.id);
+  if(!building)return res.status(404).json({error:'Gebäude nicht gefunden.'});
+  res.json(await liveClimate(db,building));
+ }));
+ r.get(base+'/history',wrap(async(req,res)=>{
+  const building=await accessibleBuilding(db,req.params.telemetryBuilding,req.account.id);
+  if(!building)return res.status(404).json({error:'Gebäude nicht gefunden.'});
+  const hours=req.query.hours===undefined?'24':req.query.hours,room=req.query.room;
+  if(typeof hours!=='string'||!Object.hasOwn(RANGES,hours))fail('Bitte 24 oder 168 Stunden auswählen.');
+  if(room!==undefined&&(!validRoomID(room)||!await findBuildingRoom(db,building,room)))fail('Raum nicht gefunden.',404);
+  res.json(await climateHistory(db,building,{hours:Number(hours),roomID:room??null}));
  }));
  r.get(base+'/rooms/:roomId/latest',wrap(async(req,res)=>{
   if(!can(req.buildingAccess,'structure')||!can(req.buildingAccess,'buildings'))fail('Für diesen Raum fehlt dir der Zugriff.',403);

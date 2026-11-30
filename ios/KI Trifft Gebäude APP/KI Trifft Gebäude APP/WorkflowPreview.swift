@@ -120,8 +120,8 @@ enum WorkflowPreview {
             let m2: [String: Any] = ["id":2002,"name":"D21_Lueftungszentrale_und_Gebaeudetechnik_Nordtrakt_Entwurf_2026.ifc","mime_type":"application/x-step","size":5482910,"building_id":901]
             let m3: [String: Any] = ["id":2003,"name":"Technikum_Tragwerk_Halle.ifc","mime_type":"application/x-step","size":3145728,"building_id":902]
             files = [m1, m2, m3]
-            payloads[2001] = ifcWall
-            payloads[2002] = ifcWall
+            payloads[2001] = LiveClimatePreview.enabled ? LiveClimatePreview.ifc : ifcWall
+            payloads[2002] = LiveClimatePreview.enabled ? LiveClimatePreview.ifc : ifcWall
             payloads[2003] = ifcWall
         }
     }
@@ -143,7 +143,8 @@ final class WorkflowPreviewProtocol: URLProtocol {
         let object = body.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String:Any] ?? [:]
         let json = object.compactMapValues { $0 as? String }
         var result: Any = [:], bytes: Data?, mime = "application/json", status = 200
-        if let fixture = NativeTeamsPreview.response(path, method: method, object: object) { status = fixture.0; result = fixture.1 }
+        if let fixture = LiveClimatePreview.response(request.url!) { result = fixture }
+        else if let fixture = NativeTeamsPreview.response(path, method: method, object: object) { status = fixture.0; result = fixture.1 }
         else if path.hasSuffix("/structure") {
             result = ["floors":[["id":"f-eg","name":"Erdgeschoss"],["id":"f-og","name":"1. Obergeschoss"]],
                       "rooms":[["id":"r-003","name":"Projektraum","room_code":"003","floor_id":"f-eg"],["id":"r-004","name":"Labor","room_code":"004","floor_id":"f-eg"],["id":"r-101","name":"Besprechung","room_code":"101","floor_id":"f-og"]]]

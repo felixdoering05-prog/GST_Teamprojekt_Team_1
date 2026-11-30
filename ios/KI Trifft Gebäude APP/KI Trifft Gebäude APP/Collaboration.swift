@@ -345,10 +345,10 @@ struct BuildingDetailView: View {
     @State private var problem: String?
     @State private var saving = false
     /// Raum aus einem QR-/Direktlink („Raum:<id>“ als Startbereich).
-    private let initialRoom: String?
+    @State private var initialRoom: String?
     init(building: Building, model: AccountModel, initialSection: String = "Dashboard") {
         self.building = building; self.model = model
-        initialRoom = initialSection.hasPrefix("Raum:") ? String(initialSection.dropFirst(5)) : nil
+        _initialRoom = State(initialValue: initialSection.hasPrefix("Raum:") ? String(initialSection.dropFirst(5)) : nil)
         let start = initialSection.hasPrefix("Raum:") ? "Räume" : initialSection
         _section = State(initialValue: start == "Übersicht" ? "Dashboard" : start)
         _name = State(initialValue: building.name); _address = State(initialValue: building.address)
@@ -357,6 +357,9 @@ struct BuildingDetailView: View {
     private let areas = [("Dashboard", "Start", "chart.bar.xaxis"), ("3D", "Modell", "cube.transparent"), ("Geräte", "Geräte", "lightbulb"), ("KI", "KI", "sparkles"), ("Team", "Team", "person.2")]
     private func isSelected(_ area: String) -> Bool { section == area || (area == "KI" && section == "Sprache") }
     private func open(_ area: String) {
+        // „Raum:<id>“ öffnet direkt die Karte dieses Raums.
+        initialRoom = area.hasPrefix("Raum:") ? String(area.dropFirst(5)) : nil
+        let area = area.hasPrefix("Raum:") ? "Räume" : area
         withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { section = area }
     }
     var body: some View {
@@ -387,6 +390,7 @@ struct BuildingDetailView: View {
                     Button("Gebäudeverwaltung", systemImage: "slider.horizontal.3") { managing = true }
                     Button("Mitglieder und Freigaben", systemImage: "person.badge.plus") { sharing = true }
                     Button("Räume", systemImage: "door.left.hand.open") { open("Räume") }
+                    Button("Raumklima live", systemImage: "thermometer.medium") { open("Raumklima") }
                     Button("Dokumente", systemImage: "folder") { open("Dateien") }
                     Button("Meldungen", systemImage: "exclamationmark.bubble") { open("Mängel") }
                     Button("Kalender", systemImage: "calendar") { open("Kalender") }
@@ -416,6 +420,7 @@ struct BuildingDetailView: View {
         case "Dateien": BuildingFilesView(building: building, model: model)
         case "Mängel": BuildingReportsView(building: building, account: model, open: open)
         case "Räume": BuildingRoomsView(building: model.buildings.first(where: { $0.id == building.id }) ?? building, account: model, open: open, initialRoom: initialRoom)
+        case "Raumklima": LiveClimateView(building: building, account: model, open: open)
         case "Wartung": BuildingMaintenanceView(building: building, account: model)
         case "Kalender": NativeBuildingSchedules(building: building, account: model)
         case "Technische Anlagen": BuildingTechnicalAssetsView(building: building, account: model)

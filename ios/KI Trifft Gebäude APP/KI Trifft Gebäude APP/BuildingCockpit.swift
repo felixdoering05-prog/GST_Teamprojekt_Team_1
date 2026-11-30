@@ -59,6 +59,9 @@ struct BuildingCockpit: View {
     @State private var problem: String?
     @State private var loading = false
     @State private var issues: [BuildingIssue]?
+    @State private var climate: LiveClimate?
+    /// Ab zwei Räumen mit Werten ersetzt die Raumübersicht die Karten einzelner Sensoren.
+    private var showsClimate: Bool { (climate?.rooms.filter { !$0.values.isEmpty }.count ?? 0) > 1 }
     @Environment(\.scenePhase) private var scenePhase
     private var metricSensors: [TelemetrySensor] {
         guard let snapshot else { return [] }
@@ -102,6 +105,7 @@ struct BuildingCockpit: View {
                     Label(problem, systemImage: "exclamationmark.icloud").font(.footnote).foregroundStyle(.orange)
                     if snapshot != nil { Text("Letzter geladener Stand").font(.caption).foregroundStyle(.secondary) }
                 }
+                if let climate, showsClimate { LiveClimateCard(data: climate) { open("Raumklima") } }
                 if let esp = espSnapshot, !esp.sensors.isEmpty {
                     VStack(alignment: .leading, spacing: 12) { ESP32TelemetryContent(data: esp); Button("Sensoren und Räume verwalten", systemImage: "link") { open("Sensorik") } }.padding(18).d21Card(cornerRadius: 22)
                 }
@@ -111,19 +115,19 @@ struct BuildingCockpit: View {
                 }
                 if let snapshot {
                     if snapshot.source == "demo" { Label("Lokale Vorschau · fiktive Werte", systemImage: "testtube.2").font(.caption.bold()).foregroundStyle(.orange) }
-                    if metricSensors.isEmpty && espSnapshot?.sensors.isEmpty != false {
+                    if metricSensors.isEmpty && !showsClimate && espSnapshot?.sensors.isEmpty != false {
                         VStack(spacing: 12) {
                             Image(systemName: "chart.xyaxis.line").font(.largeTitle).foregroundStyle(d21Accent)
                             Text("Deine Messwerte fehlen noch").font(.headline)
                             Button("Sensoren einrichten oder Daten importieren") { open("Sensorik") }.font(.subheadline)
                         }.frame(maxWidth: .infinity).padding(24).d21Card(cornerRadius: 22)
                     }
-                    if let sensor = metricSensors.first { MetricChartCard(sensor: sensor, snapshot: snapshot) { open("Sensorik") } }
+                    if !showsClimate, let sensor = metricSensors.first { MetricChartCard(sensor: sensor, snapshot: snapshot) { open("Sensorik") } }
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        ForEach(metricSensors.dropFirst().prefix(snapshot.energy.isEmpty ? 2 : 1)) { sensor in MetricChartCard(sensor: sensor, snapshot: snapshot, compact: true) { open("Sensorik") } }
+                        ForEach(showsClimate ? [] : Array(metricSensors.dropFirst().prefix(snapshot.energy.isEmpty ? 2 : 1))) { sensor in MetricChartCard(sensor: sensor, snapshot: snapshot, compact: true) { open("Sensorik") } }
                         if let energy = snapshot.energy.first { energyCard(energy, snapshot: snapshot) }
                     }
-                    if !metricSensors.isEmpty { Text("Importierte Messwerte · nicht unabhängig verifiziert").font(.caption2).foregroundStyle(.secondary) }
+                    if !metricSensors.isEmpty && !showsClimate { Text("Importierte Messwerte · nicht unabhängig verifiziert").font(.caption2).foregroundStyle(.secondary) }
                 } else if loading {
                     HStack(spacing: 12) { ProgressView(); Text("Messwerte werden geladen …").font(.subheadline).foregroundStyle(.secondary) }
                         .frame(maxWidth: .infinity, alignment: .leading).padding(18).d21Card(cornerRadius: 22)
@@ -169,6 +173,7 @@ struct BuildingCockpit: View {
                     tool("Geräte", symbol: "lightbulb", area: "Geräte", color: .orange)
                     tool("Nala", symbol: "sparkles", area: "KI", color: d21Accent)
                     tool("Dokumente", symbol: "folder", area: "Dateien", color: .blue)
+                    tool("Raumklima live", symbol: "thermometer.medium", area: "Raumklima", color: .red)
                     tool("Heatmap", symbol: "thermometer.sun", area: "Heatmap", color: .pink)
                     tool("Energie", symbol: "bolt", area: "Energie", color: .yellow)
                     tool("Sensoren", symbol: "sensor", area: "Sensorik", color: .indigo)
@@ -226,6 +231,7 @@ struct BuildingCockpit: View {
         // Ohne bekanntes Modell die Gebäudeliste neu laden: ein inzwischen hochgeladenes IFC erscheint dann sofort.
         if building.model_document_id == nil { await account.loadBuildings() }
         if let list = try? await account.issues(buildingID: building.id) { issues = list }
+        if let value: LiveClimate = try? await account.request("buildings/\(building.id)/telemetry/live"), !Task.isCancelled { climate = value }
         do {
             let data: TelemetrySnapshot = try await account.request("buildings/\(building.id)/telemetry?source=real")
             guard !Task.isCancelled else { return }
