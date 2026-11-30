@@ -26,7 +26,7 @@ export default function RuViewSettingsCard() {
       <Switch checked={enabled} disabled={loading || busy} aria-labelledby="ruview-title"
         onCheckedChange={async checked => setSaved(await save({ ruview_enabled: checked }))} />
     </div>
-    {enabled && <p className="text-sm">Aktiv. Brücken und Knoten findest du unter <Link className="underline" to="/sensorik">Sensorik</Link>.</p>}
+    {enabled && <p className="text-sm">Aktiv. Brücken und Knoten findest du unter <Link className="underline" to="/sensorik?reiter=praesenz">Sensorik</Link>.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {saved && !error && <p role="status" className="text-sm text-muted-foreground">Im Konto gespeichert</p>}
   </section>;

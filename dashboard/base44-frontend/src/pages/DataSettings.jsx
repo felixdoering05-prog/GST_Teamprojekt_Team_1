@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Database } from 'lucide-react';
+import { ArrowDownUp, Database, Plug, SlidersHorizontal, UserRound } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import AppearanceCard from '@/components/settings/AppearanceCard';
 import TeamContactCard from '@/components/settings/TeamContactCard';
@@ -16,9 +17,19 @@ import BuildingDialog from '@/components/rooms/BuildingDialog';
 import { useToast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
 import useD21Data from '@/hooks/useD21Data';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
+
+const VIEWS = [
+  { value: 'profil', label: 'Persönlich', icon: UserRound },
+  { value: 'datenbestand', label: 'Datenbestand', icon: Database },
+  { value: 'transfer', label: 'Import und Export', icon: ArrowDownUp },
+  { value: 'grenzwerte', label: 'Grenzwerte', icon: SlidersHorizontal },
+  { value: 'integrationen', label: 'Integrationen', icon: Plug },
+];
 
 export default function DataSettings() {
   const data = useD21Data();
+  const [view, chooseView] = useWorkspaceView(VIEWS);
   const { toast } = useToast();
   const [counts, setCounts] = useState(null);
   const [thresholdRecords, setThresholdRecords] = useState([]);
@@ -95,42 +106,34 @@ export default function DataSettings() {
   return (
     <div className="space-y-5">
       <PageHeader
+        workspace
         title="Daten & Einstellungen"
-        description="Datenbestand, Import und Export, Grenzwerte sowie die Vorbereitung für Modell- und Sensoranbindung."
-        badge={
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-            <Database className="h-3 w-3" /> gemeinsame Datenbasis
-          </span>
-        }
       />
-
-      <AppearanceCard />
-
-      <TeamContactCard />
-
-      <AISettingsCard />
-
-      <RuViewSettingsCard />
-
-      <DemoDataCard counts={counts} onSeed={seed} onRemove={() => setConfirmOpen(true)} onRefresh={refreshAll} busy={busy} />
-
-      <ThresholdEditor thresholds={data.thresholds} records={thresholdRecords} onSaved={refreshAll} />
-
-      <ImportMeasurementsCard sensors={data.sensors} rooms={data.rooms} onImported={refreshAll} />
-
-      <ImportEnergyCard building={data.building} onImported={refreshAll} />
-
-      <ExportCard
-        building={data.building}
-        floors={data.floors}
-        rooms={data.rooms}
-        sensors={data.sensors}
-        alerts={data.alerts}
-        series={data.series}
-        thresholds={data.thresholds}
-      />
-
-      <PreparationCards building={data.building} rooms={data.rooms} onEditBuilding={() => setBuildingOpen(true)} />
+      <WorkspaceNavigation label="Einstellungsbereiche" items={VIEWS} value={view} onChange={chooseView} />
+      <div hidden={view !== 'profil'} className="space-y-5">
+        <AppearanceCard />
+        <TeamContactCard />
+        <AISettingsCard />
+      </div>
+      {view === 'datenbestand' && <DemoDataCard counts={counts} onSeed={seed} onRemove={() => setConfirmOpen(true)} onRefresh={refreshAll} busy={busy} />}
+      {view === 'grenzwerte' && <ThresholdEditor thresholds={data.thresholds} records={thresholdRecords} onSaved={refreshAll} />}
+      <div hidden={view !== 'transfer'} className="space-y-5">
+        <ImportMeasurementsCard sensors={data.sensors} rooms={data.rooms} onImported={refreshAll} />
+        <ImportEnergyCard building={data.building} onImported={refreshAll} />
+        <ExportCard
+          building={data.building}
+          floors={data.floors}
+          rooms={data.rooms}
+          sensors={data.sensors}
+          alerts={data.alerts}
+          series={data.series}
+          thresholds={data.thresholds}
+        />
+      </div>
+      {view === 'integrationen' && <>
+        <RuViewSettingsCard />
+        <PreparationCards building={data.building} rooms={data.rooms} onEditBuilding={() => setBuildingOpen(true)} />
+      </>}
 
       <ConfirmDialog
         open={confirmOpen}

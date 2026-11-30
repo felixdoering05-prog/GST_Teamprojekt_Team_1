@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Building2, Layers, Plus, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, Building2, Layers, ListChecks, Plus, RefreshCw, Users } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import EmptyState from '@/components/EmptyState';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import BuildingPanel from '@/components/rooms/BuildingPanel';
@@ -32,6 +33,11 @@ import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { readingsForRoom, roomSeries } from '@/lib/roomMetrics';
 import { METRIC_KEYS } from '@/lib/metrics';
 
+const LIST_VIEWS = [
+  { value: 'gebaeude', label: 'Gebäude und Gruppen', icon: Building2 },
+  { value: 'start', label: 'Erste Schritte', icon: ListChecks },
+];
+
 export default function Rooms() {
   const card = useOutletContext();
   return card ? <RoomCard key={card.room.id} card={card} /> : <BuildingRooms />;
@@ -50,13 +56,23 @@ function BuildingRooms() {
   const buildings = useQuery({ queryKey: buildingsKey, queryFn: () => request('/buildings') });
   const [groupCreateOpen, setGroupCreateOpen] = useState(false);
   const start = params.get('start') === '1';
-  const groupID = params.get('gruppe') || (params.get('all') !== '1' && scope.value.startsWith('group:') ? scope.value.slice(6) : null);
+  const groupID = params.get('gruppe') || (!start && params.get('all') !== '1' && scope.value.startsWith('group:') ? scope.value.slice(6) : null);
   const selectedId = !groupID && params.get('all') !== '1' && !start ? scope.building?.id : null;
   const selected = buildings.data?.find(building => building.id === selectedId);
   const readableIDs = new Set(scope.readable('buildings').map(row => row.id));
   const roomID = params.get('room');
   const requestedSection = params.get('section');
   const section = ['overview', 'gallery', 'models', 'rooms'].includes(requestedSection) ? requestedSection : 'overview';
+  function chooseListView(view) {
+    if ((view === 'start') === start) return;
+    const next = new URLSearchParams(params);
+    if (view === 'start') next.set('start', '1');
+    else {
+      next.delete('start');
+      next.set('all', '1');
+    }
+    setParams(next, { preventScrollReset: true });
+  }
   const refreshBuildings = () => Promise.all([
     cache.invalidateQueries({ queryKey: buildingsKey }),
     cache.invalidateQueries({ queryKey: ['teams'] }),
@@ -101,7 +117,7 @@ function BuildingRooms() {
     <div className="space-y-5">
       {selected ? (
         <>
-          <PageHeader title={selected.name} description={selected.address || (selected.is_owner ? 'Gebäudemappe' : 'Geteiltes Gebäude')}>
+          <PageHeader workspace title={selected.name} description={selected.address || (selected.is_owner ? 'Gebäudemappe' : 'Geteiltes Gebäude')}>
             <DeleteBuildingButton key={selected.id} building={selected} onDeleted={deletedBuilding} />
             <Button variant="ghost" size="sm" onClick={() => setParams(params.has('vonGruppe') ? {all:'1',gruppe:params.get('vonGruppe'),bereich:'buildings'} : {all:'1'})}>
               <ArrowLeft className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> {params.has('vonGruppe')?'Zur Gebäudegruppe':'Zur Gebäudeliste'}
@@ -112,7 +128,11 @@ function BuildingRooms() {
           </PageHeader>
           {selection.buildings.length > 1 && <BuildingSectionSelect selection={selection} />}
           <BuildingWorkspace key={selected.id} building={selected} section={section} onSaved={refreshBuildings}
-            onSection={nextSection => {const next=new URLSearchParams(params);next.set('section',nextSection);setParams(next,{replace:true});}}
+            onSection={nextSection => {
+              const next = new URLSearchParams(params);
+              next.set('section', nextSection);
+              setParams(next, { preventScrollReset: true });
+            }}
             onSetup={() => setSetupOpen(true)} onTeam={() => setTeamBuildingId(selected.id)}
             structure={selected.is_owner
               ? <OwnedBuilding key={selected.id} buildingId={String(selected.id)} onSaved={refreshBuildings} />
@@ -129,14 +149,15 @@ function BuildingRooms() {
         </>
       ) : selectedId && buildings.isPending ? <p role="status">Gebäude wird geladen …</p> : (
         <>
-          {!groupID && <><PageHeader title="Deine Gebäude" description="Deine Gebäude, Bilder und Modelle. Alles an einem Ort.">
+          {!groupID && <><PageHeader workspace title="Deine Gebäude" description={activeTeam?.name}>
             {activeTeam?.is_owner && <Button onClick={() => setSetupOpen(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Gebäude anlegen</Button>}
-            {activeTeam?.can_manage_groups && <Button variant="outline" onClick={() => setGroupCreateOpen(open => !open)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Gebäudegruppe erstellen</Button>}
+            {!start && activeTeam?.can_manage_groups && <Button variant="outline" onClick={() => setGroupCreateOpen(open => !open)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Gebäudegruppe erstellen</Button>}
           </PageHeader>
-          <details className="surface space-y-4 p-5" open={start || undefined}>
-            <summary className="cursor-pointer font-heading font-semibold">Erste Schritte</summary>
+          <WorkspaceNavigation label="Gebäudeverwaltung" items={LIST_VIEWS} value={start ? 'start' : 'gebaeude'} onChange={chooseListView} />
+          {start && <section className="surface space-y-4 p-5">
+            <h3 className="font-heading font-semibold">Gebäude einrichten</h3>
             <BuildingStartSteps active={1} />
-          </details></>}
+          </section>}</>}
           {buildings.isPending && <p role="status" className="text-sm text-muted-foreground">Gebäude werden geladen …</p>}
           {buildings.error && (
             <div className="flex flex-wrap items-center gap-3">
@@ -144,11 +165,11 @@ function BuildingRooms() {
               <Button variant="outline" size="sm" onClick={() => buildings.refetch()}>Erneut versuchen</Button>
             </div>
           )}
-          <BuildingGroups key={groupID||'list'} buildings={(buildings.data || []).filter(row => readableIDs.has(row.id) || ((params.get('all') === '1' || groupID) && scope.can(row.id, 'buildings')))}
+          {(!start || groupID) && <BuildingGroups key={groupID||'list'} buildings={(buildings.data || []).filter(row => readableIDs.has(row.id) || ((params.get('all') === '1' || groupID) && scope.can(row.id, 'buildings')))}
             groupID={groupID} section={params.get('bereich')||'buildings'}
             onOpenGroup={(id,bereich='buildings')=>setParams({all:'1',gruppe:String(id),bereich})}
             onBack={()=>setParams({all:'1'})} onCreateBuilding={()=>setSetupOpen(true)}
-            onOpenBuilding={building => openBuilding(building)} createOpen={groupCreateOpen} onCloseCreate={() => setGroupCreateOpen(false)} />
+            onOpenBuilding={building => openBuilding(building)} createOpen={groupCreateOpen} onCloseCreate={() => setGroupCreateOpen(false)} />}
         </>
       )}
       {setupOpen && <BuildingSetupDialog building={selected} onClose={() => setSetupOpen(false)} onCreated={created} assignToGroup={groupID && activeTeam ? async id=>{await request(`/teams/${activeTeam.id}/groups/${groupID}/buildings/${id}`,{method:'PUT'});await cache.invalidateQueries({queryKey:['building-groups']});} : undefined} />}

@@ -32,7 +32,7 @@ function ImageThumbnail({ file, onOpen }) {
   </button>;
 }
 
-export default function BuildingFiles({ building, onFilesAvailable, onDocumentsChange, onBusyChange, mode = 'all', compact = false, active = true, maintenanceID = null, canAttach = false }) {
+export default function BuildingFiles({ building, onFilesAvailable, onDocumentsChange, onBusyChange, mode = 'all', compact = false, active = true, maintenanceID = null, canAttach = false, workspaceView }) {
   const cache = useQueryClient();
   const inputId = useId();
   const input = useRef(null), lock = useRef(false), alive = useRef(true);
@@ -43,6 +43,8 @@ export default function BuildingFiles({ building, onFilesAvailable, onDocumentsC
   const [search, setSearch] = useState(''), [category, setCategory] = useState(''), [status, setStatus] = useState('');
   const [uploadCategory, setUploadCategory] = useState('allgemein'), [metadata, setMetadata] = useState(null);
   const registry = mode === 'registry';
+  const showRegistry = registry && workspaceView !== 'upload';
+  const showUpload = !registry || workspaceView !== 'register';
   const attachments = mode === 'maintenance';
   const query = useQuery({ queryKey: documentKey(building.id), queryFn: () => request(`/buildings/${building.id}/documents`) });
   const access = useQuery({ queryKey: ['building-team-access',String(building.id)], queryFn: () => request(`/buildings/${building.id}/team-access`) });
@@ -151,13 +153,13 @@ export default function BuildingFiles({ building, onFilesAvailable, onDocumentsC
     </div>;
   }
   return <section className={compact ? 'space-y-4' : 'surface space-y-5 p-5'}>
-    {!compact && <div><h2 className="font-heading text-lg font-semibold">{registry ? 'Dokumentenregister' : mode === 'photos' ? 'Deine Bildergalerie' : mode === 'plans' ? 'Pläne und Modelle' : 'Bilder und Unterlagen'}</h2><p className="mt-1 text-sm text-muted-foreground">{registry ? building.name + ' · ' + files.length + ' Dokumente' : mode === 'photos' ? 'Fotos und Scans deines Gebäudes an einem Ort.' : 'Unterlagen hochladen, ansehen und gemeinsam verwenden.'}</p></div>}
-    {registry && <div className="grid gap-3 sm:grid-cols-3">
+    {!compact && <div><h2 className="font-heading text-lg font-semibold">{registry ? workspaceView === 'upload' ? 'Unterlagen hochladen' : 'Dokumentenregister' : mode === 'photos' ? 'Deine Bildergalerie' : mode === 'plans' ? 'Pläne und Modelle' : 'Bilder und Unterlagen'}</h2><p className="mt-1 text-sm text-muted-foreground">{registry ? building.name + (showRegistry && query.isSuccess ? ' · ' + files.length + ' Dokumente' : '') : mode === 'photos' ? 'Fotos und Scans deines Gebäudes an einem Ort.' : 'Unterlagen hochladen, ansehen und gemeinsam verwenden.'}</p></div>}
+    {showRegistry && <div className="grid gap-3 sm:grid-cols-3">
       <TextField label="Dokument suchen" aria-label="Dokument suchen" value={search} onChange={event => setSearch(event.target.value)} placeholder="Dateiname, Kategorie oder Version" />
       <SelectField label="Kategorie" aria-label="Dokumentkategorie filtern" value={category} onChange={event => setCategory(event.target.value)} options={[{ value: '', label: 'Alle Kategorien' }, ...options(documentCategories)]} />
       <SelectField label="Freigabestand" aria-label="Freigabestand filtern" value={status} onChange={event => setStatus(event.target.value)} options={[{ value: '', label: 'Alle Freigabestände' }, ...options(reviewStatuses)]} />
     </div>}
-    {canUpload?<div onDragOver={event => { event.preventDefault(); if (!locked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }} className={`rounded-2xl border-2 border-dashed text-center transition-colors ${attachments ? 'p-3' : 'p-6'} ${dragging ? 'border-primary bg-primary/10' : 'border-primary/20 bg-primary/5'}`}>
+    {showUpload && (canUpload?<div onDragOver={event => { event.preventDefault(); if (!locked) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={event => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files); }} className={`rounded-2xl border-2 border-dashed text-center transition-colors ${attachments ? 'p-3' : 'p-6'} ${dragging ? 'border-primary bg-primary/10' : 'border-primary/20 bg-primary/5'}`}>
       {mode === 'photos' ? <ImagePlus className="mx-auto mb-3 h-7 w-7 text-primary" aria-hidden="true" /> : <UploadCloud className="mx-auto mb-3 h-7 w-7 text-primary" aria-hidden="true" />}
       <Label htmlFor={inputId} className="block text-sm font-semibold">{attachments ? 'Wartungsdokumente hier ablegen' : mode === 'photos' ? 'Bilder hier ablegen' : 'Unterlagen hier ablegen'}</Label>
       {registry && <div className="mx-auto my-3 max-w-xs text-left"><SelectField label="Kategorie für Upload" aria-label="Kategorie für Upload" value={uploadCategory} disabled={locked} onChange={event => setUploadCategory(event.target.value)} options={options(documentCategories)} /></div>}
@@ -165,7 +167,7 @@ export default function BuildingFiles({ building, onFilesAvailable, onDocumentsC
       <input ref={input} id={inputId} className="sr-only" type="file" multiple accept={attachments ? '.pdf,.jpg,.jpeg,.png,.webp' : mode === 'photos' ? '.jpg,.jpeg,.png,.webp' : '.pdf,.jpg,.jpeg,.png,.webp,.dxf,.dwg,.ifc'} disabled={locked} onChange={event => { choose(event.target.files); event.target.value = ''; }} />
       <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => input.current?.click()}>{busy ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}{mode === 'photos' ? 'Bilder auswählen' : 'Dateien auswählen'}</Button>
       {!attachments && <p className="mt-3 text-xs text-muted-foreground">Bis 25 MB pro Datei, IFC bis 20 MB. Bei aktivierter Plananalyse werden neue Bilder und PDFs wie freigegeben an Google Gemini übertragen.</p>}
-    </div>:!attachments && <p className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">Du kannst Unterlagen und Pläne ansehen und herunterladen. Zum Hinzufügen oder Ändern fehlt dir die Dateiberechtigung für dieses Gebäude.</p>}
+    </div>:!attachments && !access.isPending && <p className="rounded-xl border border-border bg-muted/40 p-4 text-sm text-muted-foreground">Du kannst Unterlagen und Pläne ansehen und herunterladen. Zum Hinzufügen oder Ändern fehlt dir die Dateiberechtigung für dieses Gebäude.</p>)}
     {queue.length > 0 && <div className="space-y-3 rounded-xl border p-3" aria-label="Dateiübertragungen">
       {queue.map(item => <div key={item.id} className="space-y-1"><div className="flex items-center justify-between gap-3 text-sm"><span className="truncate">{item.file.name}</span><span className="shrink-0 text-xs">{item.status === 'done' ? <span className="flex items-center gap-1 text-primary"><Check className="h-3 w-3" />Gespeichert</span> : item.status === 'error' ? 'Nicht gespeichert' : item.status === 'pending' ? 'Wartet' : item.progress >= 1 ? 'Server bestätigt …' : `${Math.round(item.progress * 100)} %`}</span></div>{item.status === 'uploading' && <progress className="h-1 w-full accent-primary" value={Math.min(item.progress, .99)} max="1" aria-label={`Upload von ${item.file.name}`} />}{item.error && <p role="alert" className="text-xs text-destructive">{item.error}</p>}</div>)}
       {pending && !busy && <div className="flex flex-wrap gap-2"><Button size="sm" onClick={() => upload(queue.filter(item => item.status !== 'done'))}><RefreshCw className="mr-1 h-3 w-3" />Fehlgeschlagene erneut versuchen</Button><Button size="sm" variant="ghost" onClick={() => setQueue([])}>Nicht gespeicherte Auswahl verwerfen</Button></div>}
@@ -174,7 +176,7 @@ export default function BuildingFiles({ building, onFilesAvailable, onDocumentsC
     {query.error && <Button variant="outline" size="sm" onClick={() => query.refetch()}>Dateien erneut laden</Button>}
     {success && <p role="status" className="text-sm text-primary">{success}</p>}
     {query.isPending && <p role="status" className="text-sm text-muted-foreground">Unterlagen werden geladen …</p>}
-    {(registry || attachments) && query.isSuccess && (matching.length ? <ul className="divide-y">
+    {(showRegistry || attachments) && query.isSuccess && (matching.length ? <ul className="divide-y">
       {matching.map(file => <li key={file.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
         <div className="min-w-0"><p className="break-words font-semibold">{file.name}</p>
           <p className="text-sm text-muted-foreground">{registry && `${documentCategories[categoryOf(file)]} · ${file.version_label ? 'Version ' + file.version_label : 'Version offen'} · ${reviewStatuses[file.review_status] || 'Freigabestand offen'} · `}{formatDateShort(file.created_at)} · {Math.ceil(file.size / 1024)} KB</p></div>

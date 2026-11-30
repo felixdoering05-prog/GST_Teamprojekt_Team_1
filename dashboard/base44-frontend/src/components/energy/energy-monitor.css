@@ -1,11 +1,9 @@
-.energy-section-nav,
 .energy-mode-switch {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
 }
 
-.energy-section-nav button,
 .energy-mode-switch button {
   display: inline-flex;
   align-items: center;
@@ -19,7 +17,6 @@
   font-weight: 600;
 }
 
-.energy-section-nav button[aria-pressed="true"],
 .energy-mode-switch button[aria-pressed="true"] {
   border-color: hsl(var(--primary) / 0.45);
   background: hsl(var(--accent));
@@ -27,12 +24,10 @@
 }
 
 .energy-mode-switch button:hover,
-.energy-section-nav button:hover,
 .energy-module-grid button:hover {
   border-color: hsl(var(--primary));
 }
 
-.energy-section-nav button:focus-visible,
 .energy-mode-switch button:focus-visible,
 .energy-module-grid button:focus-visible {
   outline: 2px solid hsl(var(--ring));
@@ -191,12 +186,4 @@
 
 .energy-tariff span[data-reduced="true"] {
   background: #51853e;
-}
-
-@media (max-width: 559px) {
-  .energy-section-nav {
-    display: grid;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

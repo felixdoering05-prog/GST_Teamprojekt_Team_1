@@ -2,16 +2,32 @@ import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, Box, CalendarClock, CheckCircle2, Clock3, LayoutDashboard, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { SelectField, TextAreaField, TextField } from '@/components/Field';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import StatCard from '@/components/StatCard';
 import BuildingFiles from '@/components/rooms/BuildingFiles';
 import AssetIFCLink from '@/components/bim/AssetIFCLink';
 import { request } from '@/api/base44Client';
 import { formatDateShort, formatDateTime } from '@/lib/dates';
 import { assetURL, workURL, WORK_STATUS } from '@/lib/operations';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 
+const ASSET_VIEWS = [
+  { value: 'uebersicht', label: 'Übersicht', icon: LayoutDashboard },
+  { value: 'handlungsbedarf', label: 'Handlungsbedarf', icon: AlertTriangle },
+  { value: 'bim', label: 'BIM-Zuordnung', icon: Box },
+];
+const WORK_VIEWS = [
+  { value: 'uebersicht', label: 'Übersicht', icon: LayoutDashboard },
+  { value: 'faellig', label: 'Fällig', icon: CalendarClock },
+  { value: 'bearbeitung', label: 'In Bearbeitung', icon: Clock3 },
+  { value: 'erledigt', label: 'Abgeschlossen', icon: CheckCircle2 },
+];
+const due = (row) => row.work_status !== 'completed' && ['ueberfaellig', 'bald'].includes(row.status);
 const ASSET_STATUS = { in_betrieb: 'In Betrieb', wartung: 'Wartung', stoerung: 'Störung' };
 const DUE_STATUS = { ohne_termin: 'Ohne Termin', ueberfaellig: 'Überfällig', bald: 'Bald fällig', ok: 'Terminiert' };
 const PRIORITY = { low: 'Niedrig', normal: 'Mittel', high: 'Hoch' };
@@ -102,7 +118,7 @@ function MaintenanceHistory({ building, item }) {
   </section>;
 }
 
-function OperationsContent({ buildingRecord, mode, selectedAsset, initialTask }) {
+function OperationsContent({ buildingRecord, mode, selectedAsset, initialTask, view }) {
   const scope = useBuildingScope();
   const building = buildingRecord.id;
   const client = useQueryClient();
@@ -135,11 +151,30 @@ function OperationsContent({ buildingRecord, mode, selectedAsset, initialTask })
 
   const term = search.trim().toLocaleLowerCase('de');
   const matches = (values) => !term || values.join(' ').toLocaleLowerCase('de').includes(term);
-  const assetRows = assets.filter(row => (!status || status === row.status) && matches([row.name, row.system, row.location]));
-  const taskRows = tasks.filter(row => (!asset || row.asset_id === asset.id) && (!status || status === row.work_status) &&
+  const dueTasks = tasks.filter(due);
+  const dueAssets = new Set(dueTasks.map((task) => task.asset_id));
+  const needsAttention = (row) => row.status !== 'in_betrieb' || dueAssets.has(row.id);
+  const assetMatchesView = view === 'handlungsbedarf' ? needsAttention : view === 'bim' ? (row) => Boolean(row.ifc_reference) : () => true;
+  const taskMatchesView = view === 'faellig' ? due : view === 'bearbeitung' ? (row) => row.work_status === 'in_progress' :
+    view === 'erledigt' ? (row) => row.work_status === 'completed' : () => true;
+  const statusFilter = view === 'uebersicht' ? status : '';
+  const assetRows = assets.filter(row => assetMatchesView(row) && (!statusFilter || statusFilter === row.status) && matches([row.name, row.system, row.location]));
+  const taskRows = tasks.filter(row => taskMatchesView(row) && (!asset || row.asset_id === asset.id) && (!statusFilter || statusFilter === row.work_status) &&
     matches([row.title, assets.find(item => item.id === row.asset_id)?.name]));
   const linked = asset ? tasks.filter(row => row.asset_id === asset.id) : [];
   return <div className="space-y-5">
+    {view === 'uebersicht' && !asset && !initialTask && <section className="workspace-metrics" aria-label={isAssets ? 'Anlagenkennzahlen' : 'Wartungskennzahlen'}>
+      {isAssets ? <>
+        <StatCard label="Technische Anlagen" value={assets.length} icon={Wrench} />
+        <StatCard label="Anlagen mit Handlungsbedarf" value={assets.filter(needsAttention).length} icon={AlertTriangle} tone="warn" />
+        <StatCard label="Mit BIM-Zuordnung" value={assets.filter((row) => row.ifc_reference).length} icon={Box} />
+      </> : <>
+        <StatCard label="Offene Wartungen" value={tasks.filter((row) => row.work_status !== 'completed').length} icon={Wrench} />
+        <StatCard label="Bald fällig oder überfällig" value={dueTasks.length} icon={CalendarClock} tone="warn" />
+        <StatCard label="In Bearbeitung" value={tasks.filter((row) => row.work_status === 'in_progress').length} icon={Clock3} />
+        <StatCard label="Abgeschlossen" value={tasks.filter((row) => row.work_status === 'completed').length} icon={CheckCircle2} />
+      </>}
+    </section>}
     {isAssets && asset ? <section className="surface space-y-4 p-5">
       <Link className="text-primary underline" to={assetURL(building)}>Alle Anlagen</Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -161,7 +196,7 @@ function OperationsContent({ buildingRecord, mode, selectedAsset, initialTask })
     </section> : <section className="surface space-y-4 p-5">
       <div className="flex flex-wrap items-end gap-3">
         <TextField label="Suche" aria-label={isAssets ? 'Anlagen suchen' : 'Wartungen suchen'} value={search} onChange={event => setSearch(event.target.value)} />
-        <SelectField label="Status" aria-label="Status filtern" value={status} options={[{ value: '', label: 'Alle Status' }, ...options(isAssets ? ASSET_STATUS : WORK_STATUS)]} onChange={event => setStatus(event.target.value)} />
+        {view === 'uebersicht' && <SelectField label="Status" aria-label="Status filtern" value={status} options={[{ value: '', label: 'Alle Status' }, ...options(isAssets ? ASSET_STATUS : WORK_STATUS)]} onChange={event => setStatus(event.target.value)} />}
         {canEdit && <Button className="sm:ml-auto" onClick={() => setEditor(isAssets ? {} : { asset_id: asset?.id })}>{isAssets ? 'Anlage anlegen' : 'Wartung erstellen'}</Button>}
       </div>
       {!isAssets && asset && <p>Wartungen für <Link className="font-medium text-primary underline" to={assetURL(building, asset.id)}>{asset.name}</Link> · <Link className="text-primary underline" to={workURL(building)}>Alle Wartungen</Link></p>}
@@ -203,16 +238,19 @@ function OperationsContent({ buildingRecord, mode, selectedAsset, initialTask })
 export default function Operations({ mode }) {
   const scope = useBuildingScope();
   const [params] = useSearchParams();
+  const views = mode === 'assets' ? ASSET_VIEWS : WORK_VIEWS;
+  const [view, chooseView] = useWorkspaceView(views, { clear: ['asset', 'task'] });
   const buildings = scope.readable('maintenance');
   return <div className="space-y-5">
-    <PageHeader title={mode === 'assets' ? 'Technische Anlagen' : 'Wartungen'} description={scope.label} />
+    <PageHeader workspace title={mode === 'assets' ? 'Technische Anlagen' : 'Wartungen'} description={scope.label} />
+    <WorkspaceNavigation label={mode === 'assets' ? 'Anlagenbereiche' : 'Wartungsbereiche'} items={views} value={view} onChange={chooseView} />
     {buildings.map(building => {
       const detail = params.get('building') === String(building.id);
       const asset = detail ? params.get('asset') : null;
       const task = detail ? params.get('task') : null;
       return <section key={building.id} className="space-y-3">
         {buildings.length > 1 && <h2 className="font-semibold">{building.name}</h2>}
-        <OperationsContent key={[building.id, mode, asset, task].join('/')} buildingRecord={building} mode={mode} selectedAsset={asset} initialTask={task} />
+        <OperationsContent key={[building.id, mode, asset, task].join('/')} buildingRecord={building} mode={mode} selectedAsset={asset} initialTask={task} view={view} />
       </section>;
     })}
   </div>;

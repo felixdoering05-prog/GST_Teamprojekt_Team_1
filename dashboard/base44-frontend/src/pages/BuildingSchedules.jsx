@@ -5,9 +5,12 @@ import EntryFiles, { uploadFile } from '@/components/EntryFiles';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { useMemo, useState } from 'react';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CalendarDays, ClipboardList, List, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
 import { request } from '@/api/base44Client';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import StatCard from '@/components/StatCard';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -23,9 +26,14 @@ function defaultStart(){
   return date.toISOString().slice(0,16);
 }
 const dateLabel=value=>new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
+const VIEWS = [
+  { value: 'monat', label: 'Monat', icon: CalendarDays },
+  { value: 'agenda', label: 'Agenda', icon: List },
+];
 
 export default function BuildingSchedules({ tasksOnly = false }){
   const cache=useQueryClient();
+  const [view, chooseView] = useWorkspaceView(VIEWS);
   const [search,setSearch]=useState('');
   const [titles,setTitles]=useState([]),[documents,setDocuments]=useState([]),[groupFiles,setGroupFiles]=useState([]);
   const [buildingId,setBuildingId]=useState('');
@@ -112,9 +120,10 @@ export default function BuildingSchedules({ tasksOnly = false }){
     return item.occurrence < tomorrow && (item.occurrence >= day || item.occurrenceEnd > day);
   }
   return <div className="space-y-5">
-    <PageHeader title={tasksOnly?'Aufgaben':'Kalender'} description={tasksOnly?'Fällige Aufgaben, nach Priorität geordnet.':scope.label}>
+    <PageHeader workspace={!tasksOnly} title={tasksOnly?'Aufgaben':'Kalender'} description={tasksOnly?'Fällige Aufgaben, nach Priorität geordnet.':scope.label}>
       {editableBuildings.length > 0&&!formOpen&&!editing&&<Button onClick={()=>{setBuildingId('');setFormOpen(true);}}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true"/>{tasksOnly?'Aufgabe erstellen':'Eintrag anlegen'}</Button>}
     </PageHeader>
+    {!tasksOnly && <WorkspaceNavigation label="Kalenderansichten" items={VIEWS} value={view} onChange={chooseView} />}
     {!tasksOnly && <section className="surface space-y-3 p-4">
       <label className="grid max-w-lg gap-1 text-sm font-medium">Kalender durchsuchen<Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Titel, Gebäude, Raum oder Details"/></label>
       {term && <div><p className="text-sm text-muted-foreground" role="status">{results.length} Treffer</p><ul className="mt-2 max-h-56 divide-y overflow-auto">{results.map(item=><li key={item.id}><button type="button" className="w-full px-2 py-2 text-left text-sm hover:bg-muted" onClick={()=>{const date=new Date(item.starts_at);setMonth(new Date(date.getFullYear(),date.getMonth(),1));}}>
@@ -161,8 +170,15 @@ export default function BuildingSchedules({ tasksOnly = false }){
         <label className="grid gap-1 text-xs font-medium md:col-span-2">Details<textarea className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm" value={details} onChange={event=>setDetails(event.target.value)} maxLength={2000} placeholder="Ort, Vorbereitung oder Abstimmung …"/></label>
         <div className="flex justify-end gap-2 md:col-span-2"><Button type="button" variant="outline" onClick={cancelEdit} disabled={mutation.isPending}>Abbrechen</Button><Button type="submit" disabled={mutation.isPending||!title.trim()||!selectedId}><Plus className="h-4 w-4"/>{mutation.isPending?'Speichert …':editing?'Änderungen speichern':'Eintrag anlegen'}</Button></div>
       </form>}
-      {tasksOnly ? <DueTasks buildings={buildings}/> : <section className="surface space-y-4 p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading font-semibold">Kalender · {new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(month)}</h2><div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Vorheriger Monat">‹</Button><Button size="sm" variant="outline" onClick={()=>setMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1))}>Heute</Button><Button size="sm" variant="outline" onClick={()=>setMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Nächster Monat">›</Button></div></div>
+      {tasksOnly ? <DueTasks buildings={buildings}/> : <section className="surface space-y-4 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading font-semibold">{view === 'agenda' ? 'Agenda' : 'Kalender'} · {new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(month)}</h2><div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Vorheriger Monat">‹</Button><Button size="sm" variant="outline" onClick={()=>setMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1))}>Heute</Button><Button size="sm" variant="outline" onClick={()=>setMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Nächster Monat">›</Button></div></div>
+        {view === 'monat' && <>
+          {!pending && <div className="workspace-metrics" aria-label="Kalendereinträge nach Art">
+            <StatCard label="Termine" value={calendarItems.filter((item) => item.kind === 'appointment' && !item.isReminder).length} icon={CalendarDays} />
+            <StatCard label="Aufgaben" value={calendarItems.filter((item) => item.kind === 'task' && !item.isReminder).length} icon={ClipboardList} />
+            <StatCard label="Wartungen" value={calendarItems.filter((item) => item.kind === 'maintenance' && !item.isReminder).length} icon={Wrench} />
+          </div>}
         <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">{['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=><div key={day} className="bg-muted px-2 py-2 text-center text-xs font-semibold">{day}</div>)}{monthDays.map((day,index)=><div key={index} className={`min-h-24 bg-background p-1.5 ${day?'':'opacity-40'}`}>{day&&<><span className={`text-sm font-semibold ${keyDate(day)===keyDate(new Date())?'rounded-full bg-primary px-2 py-1 text-primary-foreground':'text-muted-foreground'}`}>{day.getDate()}</span><div className="mt-1 space-y-1">{calendarItems.filter(item=>onDay(item,day)).slice(0,2).map(item=><button key={item.occurrenceKey||item.id} type="button" onClick={()=>item.canEdit&&edit(item.original)} className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] ${item.kind==='maintenance'?'bg-amber-500/15 text-amber-800':'bg-primary/10 text-primary'}`} title={item.title}>{item.isReminder?'Erinnerung · ':item.kind==='maintenance'?'Wartung · ':item.kind==='task'?'Aufgabe · ':'Termin · '}{item.title}</button>)}{calendarItems.filter(item=>onDay(item,day)).length>2&&<span className="text-[10px] text-muted-foreground">+{calendarItems.filter(item=>onDay(item,day)).length-2} weitere</span>}</div></>}</div>)}</div>
+        </>}
         <h3 className="pt-2 text-sm font-semibold">Einträge im Monat</h3>
         {pending&&<p role="status" className="text-sm text-muted-foreground">Zeitplan wird geladen …</p>}
         {calendarItems.length===0&&!pending&&<p className="text-sm text-muted-foreground">Für diesen Monat gibt es keine Kalendereinträge.</p>}

@@ -1,13 +1,13 @@
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import SourceBadge from '@/components/SourceBadge';
 
-export default function TrendChart({ data = [], demoShare = 0 }) {
+export default function TrendChart({ data = [], demoShare = 0, description = 'Stundenmittel über alle Sensoren des Gebäudes' }) {
   return (
     <div className="surface overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
           <h3 className="text-sm font-semibold text-foreground">Verlauf der letzten 24 Stunden</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">Stundenmittel über alle Sensoren des Gebäudes</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
         </div>
         <SourceBadge source={demoShare > 0.5 ? 'demo' : 'real'} />
       </div>

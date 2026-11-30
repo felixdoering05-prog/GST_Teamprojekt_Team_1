@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Radio, Thermometer, ClipboardList, Building2, CheckCircle2, FileBox, Images, LayoutDashboard, Layers, MapPin, Plus, Sparkles, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import { request } from '@/api/base44Client';
 import BuildingFiles from './BuildingFiles';
 import StatCard from '@/components/StatCard';
@@ -74,9 +75,14 @@ export default function BuildingWorkspace({ building, section, onSection, onSetu
   const query = useQuery({ queryKey: documentKey(building.id), queryFn: () => request(`/buildings/${building.id}/documents`) });
   const files = query.data ?? [], models = files.filter(isModel);
   const model = query.isSuccess ? models[0]?.id : building.model_document_id;
-  const panels = [['overview', 'Übersicht', LayoutDashboard], ['gallery', 'Galerie', Images], ['models', 'Pläne & 3D', FileBox], ['rooms', 'Räume', Layers]];
+  const panels = [
+    { value: 'overview', label: 'Übersicht', icon: LayoutDashboard },
+    { value: 'gallery', label: 'Galerie', icon: Images },
+    { value: 'models', label: 'Pläne & 3D', icon: FileBox },
+    { value: 'rooms', label: 'Räume', icon: Layers },
+  ];
   return <Tabs value={section} onValueChange={onSection} className="space-y-5">
-    <div className="overflow-x-auto pb-1"><TabsList aria-label="Gebäudebereiche" className="h-auto w-max gap-1 rounded-full p-1.5">{panels.map(([value, label, Icon]) => <TabsTrigger key={value} value={value} className="rounded-full px-4 py-2.5"><Icon className="mr-2 h-4 w-4" aria-hidden="true" />{label}</TabsTrigger>)}</TabsList></div>
+    <WorkspaceNavigation tabs label="Gebäudebereiche" items={panels} />
     <TabsContent value="overview" className="space-y-5">
       <section className="surface relative overflow-hidden p-6 sm:p-8">
         <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />

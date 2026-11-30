@@ -21,12 +21,14 @@ import { request } from '@/api/base44Client';
 import GroupAccessPanel from '@/components/teams/GroupAccessPanel';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
 
 const permissionGroups = [
   {
@@ -223,9 +225,15 @@ function RoleEditor({ initial, busy, onCancel, onSave }) {
   );
 }
 
+const VIEWS = [
+  { value: 'members', label: 'Teammitglieder', icon: Users },
+  { value: 'roles', label: 'Rollen & Rangfolge', icon: ShieldCheck },
+];
+
 export default function TeamAccess() {
   const cache = useQueryClient();
   const scope = useBuildingScope();
+  const [view, chooseView] = useWorkspaceView(VIEWS);
   const [inviteUser, setInviteUser] = useState('');
   const [inviteRole, setInviteRole] = useState('');
   const [editing, setEditing] = useState(null);
@@ -320,8 +328,9 @@ export default function TeamAccess() {
   return (
     <div className="space-y-6">
       <PageHeader
+        workspace
         title="Rechte"
-        description="Gebäudebezogene Rollen, Teammitglieder und Berechtigungen verwalten."
+        description={scope.label}
       />
       {(buildings.length > 0 || scope.groups.length > 0) && <label className="grid max-w-sm gap-1 text-sm font-medium">Gebäude oder Gebäudegruppe
         <select className="titan-select" value={scope.value} onChange={event=>scope.choose(event.target.value)}>
@@ -330,10 +339,7 @@ export default function TeamAccess() {
           <optgroup label="Gebäude">{buildings.map(building=><option key={building.id} value={'building:'+building.id}>{building.name}</option>)}</optgroup>
         </select>
       </label>}
-      {!selected && scope.groups.length > 0 && <Tabs defaultValue="roles">
-        <TabsList><TabsTrigger value="roles">Rollen &amp; Rangfolge</TabsTrigger></TabsList>
-        <TabsContent value="roles"><GroupAccessPanel key={groupID} initialGroupID={groupID}/></TabsContent>
-      </Tabs>}
+      {!selected && scope.groups.length > 0 && <GroupAccessPanel key={groupID} initialGroupID={groupID}/>}
 
       {error && (
         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive shadow-sm">
@@ -352,23 +358,8 @@ export default function TeamAccess() {
       )}
 
       {selected && team.data && (
-        <Tabs defaultValue="members" className="w-full space-y-6">
-          <TabsList className="h-11 rounded-xl bg-muted/60 p-1">
-            <TabsTrigger value="members" className="gap-2 rounded-lg px-4 text-xs font-semibold sm:text-sm">
-              <Users className="h-4 w-4" />
-              <span>Teammitglieder</span>
-              <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0">
-                {members.length}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="roles" className="gap-2 rounded-lg px-4 text-xs font-semibold sm:text-sm">
-              <ShieldCheck className="h-4 w-4" />
-              <span>Rollen & Rangfolge</span>
-              <Badge variant="secondary" className="ml-1 text-[11px] px-1.5 py-0">
-                {roles.length}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
+        <Tabs value={view} onValueChange={chooseView} className="w-full space-y-6">
+          <WorkspaceNavigation tabs label="Berechtigungsbereiche" items={VIEWS} />
 
           {/* TAB 1: MITGLIEDER */}
           <TabsContent value="members" className="space-y-6 focus-visible:outline-none">
