@@ -11,6 +11,7 @@ import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { issueLink } from '@/lib/buildingIssues';
 import { metric } from '@/lib/metrics';
 import { roomModelFocus } from '@/lib/roomLocation';
+import RoomHeating from './RoomHeating';
 
 export default function RoomCard({ card }) {
   const { building, room, floor } = card;
@@ -62,6 +63,8 @@ export default function RoomCard({ card }) {
           : <RoomReading reading={reading} />}
       </p>
     </section>}
+
+    <RoomHeating buildingID={building.id} roomID={room.id} />
 
     {canReport && <Button className="min-h-12 w-full whitespace-normal text-base" onClick={() => setReporting(true)}>
       <Camera className="h-5 w-5 shrink-0" aria-hidden="true" /> Mangel mit Foto melden

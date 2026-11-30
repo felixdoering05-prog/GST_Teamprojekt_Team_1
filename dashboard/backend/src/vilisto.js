@@ -64,6 +64,8 @@ async function initVilisto(db) {
     measured_at TIMESTAMPTZ NOT NULL,
     twin_id TEXT,
     PRIMARY KEY(building_id, customer_id, thermostat_id, measured_at))`);
+  await db.query(`ALTER TABLE app_vilisto_samples ADD COLUMN IF NOT EXISTS target_c DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS room_id_at_reading TEXT`);
   await db.query('CREATE INDEX IF NOT EXISTS app_vilisto_samples_twin ON app_vilisto_samples(building_id, measured_at) WHERE twin_id IS NOT NULL');
   // Verläufe im Live-Raumklima: alle Thermostate eines Gebäudes in einem Zeitraum.
   await db.query('CREATE INDEX IF NOT EXISTS app_vilisto_samples_time ON app_vilisto_samples(building_id, measured_at)');
@@ -202,6 +204,7 @@ function createClient(fetchImpl = fetch) {
 /** Prüft die Antwort. Unbekannte Felder werden nur mit Namen vermerkt, nie mit Inhalt. */
 function parseThermostats(list, customerID) {
   const devices = new Map();
+  const updates = new Map();
   const extra = new Set();
   let skipped = 0;
   for (const item of list) {
@@ -225,8 +228,13 @@ function parseThermostats(list, customerID) {
     const value = item.lastUpdates?.temperature;
     const valid = typeof value === 'number' && value >= RANGE[0] && value <= RANGE[1];
     devices.set(id, valid ? value : null);
+    const target = item.lastUpdates?.setTemp;
+    updates.set(id, {
+      time: item.lastUpdates?.time,
+      target: typeof target === 'number' && target >= 5 && target <= 35 ? target : null,
+    });
   }
-  return { devices, skipped, extraFields: [...extra].sort() };
+  return { devices, updates, skipped, extraFields: [...extra].sort() };
 }
 
 /** operation.name nur für ausdrücklich freigegebene Thermostate ohne Raum, damit sie sich zuordnen lassen. */
@@ -258,14 +266,11 @@ function readProbeTime(value) {
   return { shape, ms: Number.isFinite(ms) ? ms : null };
 }
 
-function probeTimes(list, devices, known, previous, now) {
-  const shapes = {}, ages = [], seen = new Set();
+function probeTimes(updates, devices, known, previous, now) {
+  const shapes = {}, ages = [];
   const pairs = { value_and_time: 0, value_only: 0, time_only: 0, neither: 0, ...(previous?.pairs || {}) };
-  for (const item of list) {
-    const id = positiveID(item?.id);
-    if (!devices.has(id) || seen.has(id)) continue;
-    seen.add(id);
-    const { shape, ms } = item.lastUpdates && 'time' in item.lastUpdates ? readProbeTime(item.lastUpdates.time) : { shape: 'missing', ms: null };
+  for (const [id, { time }] of updates) {
+    const { shape, ms } = time === undefined ? { shape: 'missing', ms: null } : readProbeTime(time);
     if (Object.hasOwn(shapes, shape) || Object.keys(shapes).length < 8) shapes[shape] = (shapes[shape] || 0) + 1;
     if (ms === null) continue;
     ages.push(Math.round((now - ms) / 1000));
@@ -300,7 +305,7 @@ async function ensureSensor(c, api, config, id, known) {
 
 /** Speichert einen Abruf in einer Transaktion: ganz oder gar nicht. */
 async function storeReadings(db, config, list, now) {
-  const { devices, skipped, extraFields } = parseThermostats(list, config.customerID);
+  const { devices, updates, skipped, extraFields } = parseThermostats(list, config.customerID);
   const summary = { thermostats: devices.size, stored: 0, source_time: 0, uncertain: 0, unchanged: 0, without_value: 0, skipped, display_blocked: 0, extra_fields: extraFields };
   const at = new Date(now).toISOString();
   const c = await db.connect();
@@ -319,14 +324,9 @@ async function storeReadings(db, config, list, now) {
     const archived = new Set((await c.query('SELECT DISTINCT thermostat_id FROM app_vilisto_samples WHERE building_id=$1 AND customer_id=$2',
       [config.buildingID, config.customerID])).rows.map(row => Number(row.thermostat_id)));
     const before = (await c.query('SELECT summary FROM app_vilisto_state WHERE building_id=$1', [config.buildingID])).rows[0];
-    const probe = probeTimes(list, devices, known, before?.summary?.time_probe, now);
+    const probe = probeTimes(updates, devices, known, before?.summary?.time_probe, now);
     summary.time_probe = probe;
 
-    const sourceTimes = new Map();
-    for (const item of list) {
-      const id = positiveID(item?.id);
-      if (devices.has(id) && !sourceTimes.has(id)) sourceTimes.set(id, sourceTime(item.lastUpdates?.time, now));
-    }
     const assigned = new Set();
     for (const [id, value] of devices) {
       const old = known.get(id);
@@ -342,7 +342,8 @@ async function storeReadings(db, config, list, now) {
       }
       const seen = old?.last_seen_at ? Date.parse(old.last_seen_at) : NaN;
       const continuous = old && old.last_value !== null && now > seen && now - seen <= config.intervalMs * 2.5;
-      const source = sourceTimes.get(id);
+      const { time, target } = updates.get(id);
+      const source = sourceTime(time, now);
       // Eine unplausible, früher gemerkte Zukunftszeit darf neue Messwerte nicht dauerhaft blockieren.
       const lastSource = old?.probe_time_ms != null && Number(old.probe_time_ms) <= now + FUTURE_MS ? Number(old.probe_time_ms) : null;
       const useSource = source !== null && (!archived.has(id) || lastSource === null || source > lastSource);
@@ -350,8 +351,9 @@ async function storeReadings(db, config, list, now) {
       // Auch ein früher nur gemerkter Vergleichswert wird nachgeholt, solange noch nichts gespeichert ist.
       const unchanged = !useSource && archived.has(id) && old && old.last_value !== null && Number(old.last_value) === value;
       // Der Schlüssel (Thermostat, Zeitpunkt) verhindert Duplikate zusätzlich in der Datenbank.
-      const added = !unchanged && (await c.query(`INSERT INTO app_vilisto_samples(building_id,customer_id,thermostat_id,value,measured_at)
-        VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING thermostat_id`, [config.buildingID, config.customerID, id, value, measuredAt])).rows.length > 0;
+      const added = !unchanged && (await c.query(`INSERT INTO app_vilisto_samples(building_id,customer_id,thermostat_id,value,measured_at,target_c,room_id_at_reading)
+        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING thermostat_id`,
+      [config.buildingID, config.customerID, id, value, measuredAt, useSource ? target : null, sensor.room_id ?? null])).rows.length > 0;
       if (!added) summary.unchanged++;
       else {
         // Geänderter Wert ohne neuere Zeit: Der Abruf ist nur ein ungefährer Zeitpunkt.

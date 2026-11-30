@@ -12,9 +12,17 @@ struct LiveClimate: Decodable {
         let id: String; let name: String; let sensor_code: String; let metric: TelemetryMetric
         let provider: String; let value: Double?; let measured_at: String?; let stale: Bool
     }
+    struct Heating: Decodable {
+        let target_c: Double
+        let actual_c: Double
+        let difference_c: Double
+        let measured_at: String
+        let check_balancing: Bool
+    }
     struct Room: Decodable, Identifiable {
         let id: String; let name: String?; let room_code: String?; let floor_id: String?
         let values: [Value]; let sensors: [Sensor]
+        let heating: Heating?
         func value(_ metric: TelemetryMetric) -> Value? { values.first { $0.metric == metric } }
         var title: String {
             if let name, !name.isEmpty { return name }
@@ -203,6 +211,7 @@ struct LiveClimateView: View {
                 }.pickerStyle(.segmented)
             }
             ClimateHero(summary: summary, roomCount: data.rooms.count)
+            if shownMetric == .temperature { heatingChecks(data) }
             stateFilters(summary)
             if filter == nil {
                 outliers(summary)
@@ -216,6 +225,37 @@ struct LiveClimateView: View {
         }
         tiles(data, summary)
         footer(data)
+    }
+
+    @ViewBuilder private func heatingChecks(_ data: LiveClimate) -> some View {
+        let rooms = data.rooms.filter { $0.heating?.check_balancing == true }
+            .sorted { ($0.heating?.difference_c ?? 0) > ($1.heating?.difference_c ?? 0) }
+        if !rooms.isEmpty {
+            DisclosureGroup {
+                ForEach(rooms) { room in
+                    Button { selected = room } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text([room.code, room.title].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.subheadline.weight(.semibold))
+                                if let heating = room.heating {
+                                    Text("\(climateText(heating.difference_c, .temperature)) unter Soll")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }.frame(minHeight: 44)
+                    }.buttonStyle(.plain)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Label("Hydraulischen Abgleich prüfen", systemImage: "thermometer.medium").font(.headline)
+                    Text(rooms.count == 1 ? LocalizedStringKey("1 Raum") : "\(rooms.count) Räume")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(16).d21Card()
+        }
     }
 
     private func stateFilters(_ summary: ClimateSummary) -> some View {
@@ -522,7 +562,7 @@ struct RoomClimateSheet: View {
     @ViewBuilder private func content(_ room: LiveClimate.Room) -> some View {
         let shown = room.value(metric)?.metric ?? room.values.first?.metric ?? metric
         let limits = data?.thresholds[shown.rawValue]
-        if room.values.isEmpty { Text("Für diesen Raum liegt noch kein Messwert vor.").foregroundStyle(.secondary) }
+        if room.values.isEmpty && room.heating == nil { Text("Für diesen Raum liegt noch kein Messwert vor.").foregroundStyle(.secondary) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 10)], spacing: 10) {
             ForEach(room.values, id: \.metric) { value in
                 let state = ClimateState(value, data?.thresholds[value.metric.rawValue])
@@ -537,6 +577,23 @@ struct RoomClimateSheet: View {
                     .overlay { if room.values.count > 1, value.metric == shown { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(d21Accent, lineWidth: 2) } }
                 }.buttonStyle(.plain).allowsHitTesting(room.values.count > 1).accessibilityElement(children: .combine)
             }
+        }
+        if let heating = room.heating {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Heizungsbewertung", systemImage: "thermometer.medium").font(.headline)
+                LabeledContent("Solltemperatur", value: climateText(heating.target_c, .temperature))
+                LabeledContent("Isttemperatur", value: climateText(heating.actual_c, .temperature))
+                if heating.check_balancing {
+                    Text("Hydraulischen Abgleich prüfen").font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                    Text("\(climateText(heating.difference_c, .temperature)) unter Soll").font(.subheadline.weight(.semibold))
+                    Text("Seit mindestens zwei Stunden bleibt die Temperatur unter Soll und steigt kaum. Lass den hydraulischen Abgleich durch einen Fachbetrieb prüfen.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Text("Vilisto · Messung am Thermostat").font(.caption).foregroundStyle(.secondary)
+                if let date = climateTime(heating.measured_at) {
+                    Text(date.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding(16).frame(maxWidth: .infinity, alignment: .leading).d21Card()
         }
         VStack(alignment: .leading, spacing: 12) {
             Picker("Zeitraum", selection: $hours) { Text("24 Stunden").tag(24); Text("7 Tage").tag(168) }.pickerStyle(.segmented)

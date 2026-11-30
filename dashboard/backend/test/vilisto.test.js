@@ -7,6 +7,8 @@ const path = require('node:path');
 const { PGlite } = require('@electric-sql/pglite');
 const { initAccounts, accountRouter } = require('../src/accounts');
 const { service } = require('../src/twin');
+const { roomHeating } = require('../src/room-heating');
+const { runTool } = require('../src/assistant-tools');
 const { readProbeTime, apiRoot, createClient, loadConfig, parseThermostats, syncVilisto, trimDisplay } = require('../src/vilisto');
 
 // Nachgebildete Antworten nach dem Beispiel auf docs.vilisto.net/documentation/developers.
@@ -90,7 +92,7 @@ test('uses only the documented login and read request, without redirects', async
   assert.ok(calls.every(c => c.init.redirect === 'error' && c.init.signal));
 });
 
-test('first value is stored at once, changes are stored once and set temperature never', async () => {
+test('first temperature is stored at once and changes without source time have no paired setpoint', async () => {
   const client = createClient(fetchMock);
   const first = (await sync(client, 0)).summary;
   assert.deepEqual([first.stored, first.uncertain], [1, 1]);
@@ -360,4 +362,77 @@ test('switching to the original time does not repeat readings stored with the fe
   // Eine früher gemerkte Zukunftszeit blockiert nichts.
   await db.query('UPDATE app_vilisto_devices SET probe_time_ms=$1', [T0 + 999 * MINUTE]);
   values = [at(20, 44)]; assert.equal((await sync(client, 45)).summary.source_time, 1);
+});
+
+test('paired room readings lead to a balancing check only with sustained shortfall', async () => {
+  const now = Date.now() - MINUTE;
+  const client = createClient(fetchMock);
+  const api = service(db, owner.user.id).entities;
+  const base = { building_id: String(building.id), source: 'real' };
+  const cases = [
+    { name: room.name, actual: [18.5, 18.6, 18.5] },
+    { name: 'Wird wärmer', actual: [18.5, 19.2, 19.8] },
+    { name: 'Erreicht den Sollwert', actual: [21.1, 21, 21] },
+    { name: 'Sollwertwechsel', actual: [18.5, 18.5, 18.5], target: [20, 21, 21] },
+    { name: 'Messlücke', actual: [18.5, null, 18.5] },
+    { name: 'Abrufzeit als Ersatz', actual: [18.5, 18.7, 18.5], untimed: true },
+    { name: 'Fehlender Sollwert', actual: [18.5, 18.6, 18.5], target: [null, '21', 99] },
+    { name: 'Verschiedene Sollwerte', actual: [18.5, 18.6, 18.5], target: [22, 22, 22] },
+    { name: 'Verschiedene Sollwerte', actual: [18.5, 18.6, 18.5] },
+    { name: 'Uneinheitlicher Heizverlauf', actual: [18.5, 18.6, 18.5] },
+    { name: 'Uneinheitlicher Heizverlauf', actual: [21, 21, 21] },
+  ];
+  const byName = new Map([[room.name, room]]);
+  for (const { name } of cases) {
+    if (!byName.has(name)) byName.set(name, await api.Room.create({ ...base, name, room_code: String(byName.size + 10) }));
+  }
+  const poll = async (age, index) => {
+    const time = new Date(now - age * MINUTE).toISOString();
+    values = cases.map(({ actual, target, untimed }, i) => thermostat(i + 1, actual[index], {
+      lastUpdates: { temperature: actual[index], setTemp: target ? target[index] : 21, time: untimed && index === 1 ? undefined : time },
+    }));
+    return syncVilisto(db, client, { env, now: Date.parse(time) });
+  };
+  await poll(155, 0);
+  for (const sensor of await sensors()) {
+    const testCase = cases[Number(sensor.data.sensor_code.split('-').at(-1)) - 1];
+    await api.Sensor.update(sensor.id, { room_id: byName.get(testCase.name).id });
+  }
+  await poll(125, 0);
+  await poll(65, 1);
+  await poll(5, 2);
+
+  const route = `/buildings/${building.id}/telemetry`;
+  const { status, data } = await request(route + '/heating');
+  assert.equal(status, 200);
+  assert.deepEqual(data.rooms.filter(r => r.heating.check_balancing).map(r => r.name), [room.name]);
+  const confirmed = data.rooms.find(r => r.id === room.id).heating;
+  assert.deepEqual(confirmed, {
+    target_c: 21, actual_c: 18.5, difference_c: 2.5, check_balancing: true,
+    measured_at: new Date(now - 5 * MINUTE).toISOString(), observed_minutes: 120,
+  });
+  for (const name of ['Wird wärmer', 'Erreicht den Sollwert', 'Sollwertwechsel', 'Messlücke', 'Abrufzeit als Ersatz', 'Uneinheitlicher Heizverlauf']) {
+    assert.equal(data.rooms.find(r => r.name === name).heating.check_balancing, false, name);
+  }
+  assert.ok(data.rooms.every(r => !['Fehlender Sollwert', 'Verschiedene Sollwerte'].includes(r.name)));
+  const live = (await request(route + '/live')).data;
+  assert.deepEqual(live.rooms.find(r => r.id === room.id).heating, confirmed);
+  assert.equal((await roomHeating(db, building, { now: now + 71 * MINUTE })).length, 0);
+  const tool = await runTool(db, { user: owner.user.id, building: building.id, roomID: room.id }, 'room_heating', { room: 'Wird wärmer' });
+  assert.deepEqual(tool.rooms.map(r => [r.room, r.check_balancing]), [['1.01 Seminarraum', true]]);
+
+  const { id: role } = (await db.query(`INSERT INTO app_building_roles(building_id,role_key,name,sort_order,permissions)
+    VALUES($1,'sensor-only','Sensorik',90,$2) RETURNING id`,
+  [building.id, JSON.stringify({ buildings: 'read', structure: 'none', sensors: 'read' })])).rows[0];
+  await db.query("INSERT INTO app_building_members(building_id,user_id,status,role_id) VALUES($1,$2,'accepted',$3)",
+    [building.id, outsider.user.id, role]);
+  assert.equal((await request(route + '/heating', 'GET', undefined, outsider.token)).status, 403);
+  const sensorOnlyLive = await request(route + '/live', 'GET', undefined, outsider.token);
+  assert.equal(sensorOnlyLive.status, 200);
+  assert.equal(sensorOnlyLive.data.rooms.some(r => r.heating), false);
+
+  const moved = await api.Room.create({ ...base, name: 'Anderer Raum', room_code: '1.02' });
+  const sensor = (await sensors()).find(s => s.data.sensor_code === 'VILISTO-1');
+  await api.Sensor.update(sensor.id, { room_id: moved.id });
+  assert.deepEqual(await roomHeating(db, building, { roomID: moved.id, now }), []);
 });

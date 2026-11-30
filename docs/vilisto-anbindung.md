@@ -19,13 +19,19 @@ Die Schreib-Endpunkte (`…/settings`, `…/settings/unset`) sind nicht eingebau
 ## Wie Werte gespeichert werden
 
 - Abruf alle 15 Minuten (einstellbar: 5–60). Üblich ist eine Anfrage, mit neuer Anmeldung zwei, höchstens drei.
-- Jedes Thermostat wird ein Sensor `VILISTO-<ID>` für Temperatur. Die Solltemperatur wird nicht als Messwert gespeichert.
+- Jedes Thermostat wird ein Sensor `VILISTO-<ID>` für Temperatur. Bei neuen Messwerten mit Zeitangabe von Vilisto speichert das Archiv auch den mitgelieferten Sollwert und die aktuelle Raumzuordnung.
 - `measured_at` ist die Zeit aus **`lastUpdates.time`**, wenn sie eine Zeitzone hat und nicht mehr als 60 Sekunden in der Zukunft liegt. Eine neuere Zeit ergibt einen Messwert, auch bei gleicher Temperatur. Dieselbe oder eine ältere Zeit ergibt bei gleicher Temperatur keinen. Vilisto dokumentiert das Feld nicht. Grundlage ist ein Vergleich von zwei Abrufen am 29.11.2026: Bei 162 von 171 Geräten änderten sich Wert und Zeit, bei 8 nur die Zeit, bei keinem nur der Wert. Ob das Feld genau die Messung oder den letzten Kontakt angibt, muss Vilisto noch bestätigen.
 - Ohne brauchbare Zeit werden der erste Wert und danach nur Änderungen mit dem **Abrufzeitpunkt** gespeichert. Das gilt auch für Änderungen ohne neuere Zeit. In der Notiz am Messwert steht, woher der Zeitpunkt stammt und ob der Wert älter sein kann; die Anzeigen zeigen die Notiz nicht. `summary.source_time` und `summary.uncertain` zählen diese Fälle. Vor dieser Umstellung gespeicherte Werte behalten ihren Abrufzeitpunkt.
 - Ohne neuen Messwert zeigt die Web-App den letzten nach 24 Stunden als veraltet, die iPhone-Raumkarte sowie 3D-Popup und „Smart Home“ nach zwei Stunden. Der letzte Wert bleibt überall sichtbar.
 - Vollständiges Archiv der gespeicherten Änderungen: `app_vilisto_samples`. Die Anzeigen nutzen `Measurement`-Datensätze der letzten 48 Stunden, höchstens etwa 6.000, weil ein Konto auf 20.000 Datensätze begrenzt ist. Der neueste Wert je Thermostat bleibt immer erhalten. Das Archiv wird nicht automatisch gelöscht.
 - Bei einem Ausfall bleiben alle Werte erhalten. Die Pausen werden bis auf eine Stunde verlängert, nach abgelehnter Anmeldung sind es mindestens 30 Minuten. `Retry-After` wird bis 24 Stunden beachtet. Pausen gelten auch nach einem Neustart.
 - Der Fühler sitzt im Thermostat. Ob Vilisto auf Raumtemperatur umrechnet, sagt die Doku nicht.
+
+## Hydraulischen Abgleich prüfen
+
+Im Web unter **Gebäude → Räume**, auf der iPhone-Ansicht **Live-Raumklima** und im Nala-Textchat erscheint die Empfehlung je Raum. Nala wertet mindestens drei Messpaare mit konstantem Sollwert über mindestens zwei Stunden aus. Für den Prüfhinweis muss die Isttemperatur bei jedem dieser Messpunkte mindestens 1 °C unter Soll liegen und darf im Verlauf höchstens um 0,3 °C steigen. Jede Messlücke und das Alter des jüngsten Messpaars dürfen höchstens 75 Minuten betragen. Bei mehreren vergleichbaren Thermostaten im gleichen Raum müssen die Sollwerte und Bewertungen übereinstimmen.
+
+Für die Auswertung zählen neue Messpaare mit Zeitangabe von Vilisto und der beim Abruf gespeicherten Zuordnung zum selben Raum. Die angezeigte Isttemperatur stammt vom Thermostat am Heizkörper. Der Hinweis empfiehlt eine Prüfung durch einen Fachbetrieb.
 
 ## Einrichten
 

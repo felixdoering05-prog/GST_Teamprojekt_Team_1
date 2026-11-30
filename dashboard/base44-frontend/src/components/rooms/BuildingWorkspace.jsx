@@ -12,6 +12,7 @@ import PlanConversionPanel from './PlanConversionPanel';
 import useD21Data from '@/hooks/useD21Data';
 import { readingsForRoom } from '@/lib/roomMetrics';
 import { documentKey, isModel } from './buildingFilesModel';
+import { RoomHeatingOverview } from './RoomHeating';
 
 function metricValue(query, count) {
   if (query.isError) return '—';
@@ -96,6 +97,9 @@ export default function BuildingWorkspace({ building, section, onSection, onSetu
       <BuildingFiles building={building} mode="plans" />
       {building.is_owner && section === 'models' && <details className="group rounded-2xl border bg-card p-5"><summary className="cursor-pointer list-none"><span className="flex items-center gap-3"><Sparkles className="h-5 w-5 text-primary" /><span><span className="block font-semibold">Aus Grundrissen einen 3D-Entwurf erstellen</span><span className="mt-1 block text-xs text-muted-foreground">Vorhandene Pläne prüfen und mit deiner Freigabe auswerten.</span></span><Plus className="ml-auto h-4 w-4 text-primary" /></span></summary><div className="mt-5"><PlanConversionPanel buildingId={building.id} onAdopt={() => { cache.invalidateQueries({ queryKey: documentKey(building.id) }); cache.invalidateQueries({ queryKey: ['account-buildings'] }); }} /></div></details>}
     </TabsContent>
-    <TabsContent value="rooms">{section === 'rooms' && structure}</TabsContent>
+    <TabsContent value="rooms" className="space-y-4">{section === 'rooms' && <>
+      <RoomHeatingOverview buildingID={building.id} />
+      {structure}
+    </>}</TabsContent>
   </Tabs>;
 }

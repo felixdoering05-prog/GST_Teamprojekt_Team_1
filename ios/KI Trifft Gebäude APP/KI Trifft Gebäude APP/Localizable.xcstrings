@@ -193,6 +193,22 @@
         }
       }
     },
+    "%@ unter Soll": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ unter Soll"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ below target"
+          }
+        }
+      }
+    },
     "%@ unter dem Zielbereich": {
       "localizations": {
         "de": {
@@ -1023,6 +1039,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 lamp"
+          }
+        }
+      }
+    },
+    "1 Raum": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Raum"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 room"
           }
         }
       }
@@ -10474,6 +10506,22 @@
         }
       }
     },
+    "Heizungsbewertung": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heizungsbewertung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heating assessment"
+          }
+        }
+      }
+    },
     "Helligkeit": {
       "localizations": {
         "de": {
@@ -11268,6 +11316,22 @@
         }
       }
     },
+    "Hydraulischen Abgleich prüfen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hydraulischen Abgleich prüfen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check hydronic balancing"
+          }
+        }
+      }
+    },
     "In 3D öffnen": {
       "localizations": {
         "de": {
@@ -11392,6 +11456,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Issues and defects"
+          }
+        }
+      }
+    },
+    "Isttemperatur": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isttemperatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measured temperature"
           }
         }
       }
@@ -18347,6 +18427,22 @@
         }
       }
     },
+    "Seit mindestens zwei Stunden bleibt die Temperatur unter Soll und steigt kaum. Lass den hydraulischen Abgleich durch einen Fachbetrieb prüfen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seit mindestens zwei Stunden bleibt die Temperatur unter Soll und steigt kaum. Lass den hydraulischen Abgleich durch einen Fachbetrieb prüfen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For at least two hours, the temperature has stayed below target with little increase. Ask a heating professional to check the hydronic balancing."
+          }
+        }
+      }
+    },
     "Seit über drei Minuten kein neuer Wert": {
       "localizations": {
         "de": {
@@ -19003,6 +19099,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sensors appear here once they are assigned to a room and send values."
+          }
+        }
+      }
+    },
+    "Solltemperatur": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solltemperatur"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target temperature"
           }
         }
       }
@@ -20833,6 +20945,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quarterly"
+          }
+        }
+      }
+    },
+    "Vilisto · Messung am Thermostat": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vilisto · Messung am Thermostat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vilisto · Measured at the thermostat"
           }
         }
       }

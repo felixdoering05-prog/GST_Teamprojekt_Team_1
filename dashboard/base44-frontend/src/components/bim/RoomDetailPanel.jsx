@@ -7,6 +7,7 @@ import { METRIC_KEYS } from '@/lib/metrics';
 import { Link } from 'react-router-dom';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { roomAssistantLink } from '@/lib/roomLocation';
+import RoomHeating from '@/components/rooms/RoomHeating';
 
 export default function RoomDetailPanel({ room, floorLabel, readings, sensors, pointsByMetric, thresholds, onEdit }) {
   const scope = useBuildingScope();
@@ -69,6 +70,8 @@ export default function RoomDetailPanel({ room, floorLabel, readings, sensors, p
           </Button>
         ) : null}
       </div>
+
+      <RoomHeating buildingID={room.building_id} roomID={room.id} />
 
       <div className="grid gap-3 sm:grid-cols-3">
         {METRIC_KEYS.map((key) => (
