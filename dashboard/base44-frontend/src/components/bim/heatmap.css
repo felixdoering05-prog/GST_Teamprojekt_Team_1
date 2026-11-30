@@ -1,0 +1,401 @@
+.heatmap-page {
+  --heatmap-selection: hsl(var(--accent));
+  --heatmap-selection-detail: hsl(var(--accent) / .5);
+  --heatmap-ink: hsl(var(--primary));
+}
+
+[data-theme="dark"] .heatmap-page {
+  --heatmap-selection: hsl(var(--accent-foreground) / .18);
+  --heatmap-selection-detail: hsl(var(--accent-foreground) / .09);
+  --heatmap-ink: hsl(var(--accent-foreground));
+}
+
+.heatmap-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.heatmap-building-choice {
+  flex: 0 1 16rem;
+  min-width: min(100%, 12rem);
+}
+
+.heatmap-mode-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem;
+  padding: .35rem;
+}
+
+.heatmap-mode-nav button,
+.heatmap-switch button {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: .8rem;
+  color: hsl(var(--muted-foreground));
+  transition: background-color 140ms, border-color 140ms, color 140ms;
+}
+
+.heatmap-mode-nav button {
+  min-height: 3.2rem;
+  padding: .5rem .65rem;
+  text-align: left;
+}
+
+.heatmap-mode-nav button:hover,
+.heatmap-switch button:hover {
+  background-color: hsl(var(--muted) / .65);
+  color: hsl(var(--foreground));
+}
+
+.heatmap-mode-nav button[aria-pressed="true"],
+.heatmap-switch button[aria-pressed="true"] {
+  border-color: hsl(var(--primary) / .23);
+  background: var(--heatmap-selection);
+  color: hsl(var(--foreground));
+}
+
+.heatmap-mode-nav button:focus-visible,
+.heatmap-switch button:focus-visible,
+.heatmap-metric-button:focus-visible,
+.heatmap-room-button:focus-visible,
+.heatmap-plan-scroll:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.heatmap-mode-nav button > svg,
+.heatmap-switch button > svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.heatmap-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .2rem;
+  padding: .2rem;
+  border-radius: .9rem;
+  background: hsl(var(--muted) / .7);
+}
+
+.heatmap-switch button {
+  min-height: 2.4rem;
+  padding: .35rem .65rem;
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.heatmap-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+
+.heatmap-metric {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .35rem;
+  padding: .8rem .9rem;
+}
+
+.heatmap-metric-label {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .75rem;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+}
+
+.heatmap-metric-label svg {
+  width: .95rem;
+  height: .95rem;
+  flex-shrink: 0;
+  color: var(--heatmap-ink);
+}
+
+.heatmap-metric[data-tone="cool"] .heatmap-metric-label svg { color: hsl(var(--info)); }
+.heatmap-metric[data-tone="warm"] .heatmap-metric-label svg { color: hsl(var(--warning)); }
+
+.heatmap-metric-value {
+  font-size: clamp(1.05rem, 2.25vw, 1.65rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -.04em;
+}
+
+.heatmap-metric-note {
+  color: hsl(var(--muted-foreground));
+  font-size: .7rem;
+}
+
+.heatmap-metric-button {
+  text-align: left;
+  transition: border-color 140ms, background-color 140ms;
+}
+
+.heatmap-metric-button:enabled:hover,
+.heatmap-metric-button[aria-pressed="true"] {
+  border-color: hsl(var(--primary) / .55);
+}
+
+.heatmap-metric-button:disabled { cursor: default; }
+
+.heatmap-meter {
+  height: .25rem;
+  margin-top: .2rem;
+  overflow: hidden;
+  border-radius: 100px;
+  background: hsl(var(--muted));
+}
+
+.heatmap-meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--heatmap-ink);
+  transition: width 180ms;
+}
+
+.heatmap-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: .85rem;
+}
+
+.heatmap-map-card,
+.heatmap-inspector {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.heatmap-map-header,
+.heatmap-map-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1rem;
+  padding: .9rem 1rem;
+}
+
+.heatmap-map-header {
+  border-bottom: 1px solid hsl(var(--border) / .66);
+}
+
+.heatmap-map-header > :first-child { flex: 1 1 11rem; }
+.heatmap-map-footer { border-top: 1px solid hsl(var(--border) / .66); }
+.heatmap-map-footer > :first-child { flex: 1 1 11rem; }
+
+.heatmap-floor-select {
+  display: grid;
+  min-width: 0;
+  flex: 0 1 10rem;
+  gap: .3rem;
+  font-size: .7rem;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+}
+
+.heatmap-stage {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background-color: hsl(var(--card));
+}
+
+.heatmap-hidden-model {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.heatmap-plan {
+  position: relative;
+  background: radial-gradient(circle, hsl(var(--border) / .8) 1px, transparent 1px) 0 0 / 18px 18px, hsl(var(--card));
+}
+
+.heatmap-plan-scroll,
+.heatmap-plan-empty {
+  height: clamp(19rem, 42vh, 29rem);
+}
+
+.heatmap-plan-scroll {
+  display: flex;
+  align-items: safe center;
+  justify-content: safe center;
+  overflow: auto;
+  padding: clamp(.65rem, 2.5vw, 1.7rem);
+}
+
+.heatmap-plan-drawing {
+  position: relative;
+  flex: none;
+}
+
+.heatmap-plan-drawing svg,
+.heatmap-plan-field {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.heatmap-plan-drawing svg { position: relative; }
+
+.heatmap-plan-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.heatmap-plan-empty {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  font-size: .85rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.heatmap-zoom {
+  position: absolute;
+  right: .6rem;
+  bottom: .6rem;
+  display: flex;
+  gap: .1rem;
+  padding: .12rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .8rem;
+  background: hsl(var(--popover));
+  box-shadow: 0 4px 12px #17243210;
+}
+
+.heatmap-zoom button { width: 2.5rem; height: 2.5rem; border-radius: .65rem; }
+.heatmap-zoom svg { width: .95rem; height: .95rem; }
+.heatmap-wall { stroke: hsl(var(--foreground) / .8); stroke-width: 1.4px; }
+.heatmap-plan-detail { stroke: hsl(var(--foreground) / .64); stroke-width: .8px; }
+.heatmap-room-shape { cursor: pointer; outline: none; }
+.heatmap-room-hit { fill: transparent; }
+.heatmap-room-hit[data-measured="false"] { fill: hsl(var(--foreground) / .08); }
+.heatmap-room-outline { stroke: hsl(var(--foreground) / .34); stroke-width: .8px; }
+.heatmap-room-shape:hover .heatmap-room-outline { stroke: hsl(var(--foreground) / .75); stroke-width: 1.6px; }
+.heatmap-room-shape:is(:focus-visible, [aria-pressed="true"]) .heatmap-room-outline { stroke: hsl(var(--foreground)); stroke-width: 2.6px; }
+
+.heatmap-room-label {
+  fill: #142b40;
+  stroke: #f9faf7;
+  stroke-width: .08px;
+  paint-order: stroke fill;
+  font-family: var(--font-mono);
+  font-weight: 650;
+}
+
+.heatmap-room-value { font-weight: 800; }
+
+.heatmap-unmeasured-swatch {
+  width: .75rem;
+  height: .75rem;
+  flex: none;
+  border: 1px solid hsl(var(--foreground) / .3);
+  border-radius: .2rem;
+  background: hsl(var(--foreground) / .08);
+}
+
+.heatmap-field-note {
+  flex-basis: 100%;
+  color: hsl(var(--muted-foreground));
+  font-size: .72rem;
+}
+
+.heatmap-inspector-heading { padding: .9rem 1rem .75rem; }
+
+.heatmap-search {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin: 0 1rem .65rem;
+  padding: 0 .65rem;
+  border: 1px solid hsl(var(--input));
+  border-radius: .75rem;
+  background: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+}
+
+.heatmap-search:focus-within { outline: 2px solid hsl(var(--ring)); }
+.heatmap-search svg { width: .95rem; height: .95rem; flex-shrink: 0; }
+.heatmap-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.6rem;
+  padding: .35rem 0;
+  background: transparent;
+  outline: none;
+  color: hsl(var(--foreground));
+  font-size: .8rem;
+}
+
+.heatmap-room-list {
+  max-height: 16rem;
+  margin: 0 .6rem .65rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.heatmap-room-button {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .35rem .45rem;
+  border-radius: .65rem;
+  text-align: left;
+  transition: background-color 140ms;
+}
+
+.heatmap-room-button:hover { background-color: hsl(var(--muted) / .75); }
+.heatmap-room-button[aria-pressed="true"] { background-color: var(--heatmap-selection); }
+.heatmap-room-swatch { width: .7rem; height: .7rem; flex: none; border-radius: .18rem; }
+
+.heatmap-room-detail {
+  display: grid;
+  justify-items: start;
+  gap: .6rem;
+  margin: 0 1rem .75rem;
+  padding: .7rem;
+  border: 1px solid hsl(var(--primary) / .2);
+  border-radius: .8rem;
+  background: var(--heatmap-selection-detail);
+}
+
+.heatmap-inspector-history { border-top: 1px solid hsl(var(--border) / .66); padding: .8rem 1rem; }
+.heatmap-history-chart { width: 100%; height: 9.5rem; }
+.heatmap-time-switch button { min-height: 2rem; }
+
+@media (max-width: 34rem) {
+  .heatmap-map-header { column-gap: .6rem; }
+  .heatmap-map-header > :first-child { flex-basis: 100%; }
+  .heatmap-map-header .heatmap-floor-select { flex: 1 1 6rem; }
+  .heatmap-map-switch button { padding-inline: .5rem; }
+}
+
+@media (min-width: 42rem) {
+  .heatmap-mode-nav,
+  .heatmap-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (min-width: 77rem) {
+  .heatmap-workspace { grid-template-columns: minmax(0, 1fr) minmax(17rem, 29%); }
+}

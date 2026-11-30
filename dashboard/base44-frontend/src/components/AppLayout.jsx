@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { BuildingScopeContext } from '@/hooks/useBuildingScope';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -207,6 +207,7 @@ function ScopeSwitcher({ scope, onChange }) {
 const scopeStorageKey = teamID => 'd21-building-scope:' + teamID;
 
 export default function AppLayout() {
+  const mainContent = useRef(null);
   const [open, setOpen] = useState(false);
   const { user } = useAuth();
   const location = useLocation();
@@ -214,6 +215,13 @@ export default function AppLayout() {
   const route = location.pathname.replace(/\/+$/, '') || '/';
   const pathname = route === '/issues' ? '/meldungen' : route;
   const current = ALL_NAV.find(n => n.path === pathname || (!n.end && pathname.startsWith(n.path + '/'))) || ALL_NAV[0];
+  const sectionPath = current.path;
+  useEffect(() => {
+    const main = mainContent.current;
+    if (!main?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const transition = main.animate([{ opacity: .84 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+    return () => transition.cancel();
+  }, [sectionPath]);
   const params = new URLSearchParams(location.search);
   const linkedID = current.module ? params.get('building') ?? (current.module === 'issues' ? params.get('building_id') : null) : null;
   const isRoomCard = route === '/gebaeude' && params.get('karte') === '1';
@@ -395,7 +403,7 @@ export default function AppLayout() {
           {current.module && activeTeam && <div className="shell-header-inner mx-auto mt-2 max-w-[1600px] px-3 py-2 sm:px-4"><ScopeSwitcher scope={scope} /></div>}
         </header>
 
-        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1600px] px-4 pb-7 pt-2 focus:outline-none sm:px-6 sm:pb-9 lg:px-7 lg:pt-7">
+        <main ref={mainContent} id="main-content" tabIndex={-1} className="mx-auto max-w-[1600px] px-4 pb-7 pt-2 focus:outline-none sm:px-6 sm:pb-9 lg:px-7 lg:pt-7">
           {(teamQuery.isError || scopeError) ? <p role="alert">{(teamQuery.error || scopeError).message}</p>
             : !ready ? <p role="status">Gebäudezugriff wird geladen …</p>
             : roomUnavailable ? <div role="alert" className="surface mx-auto max-w-xl space-y-3 p-5">

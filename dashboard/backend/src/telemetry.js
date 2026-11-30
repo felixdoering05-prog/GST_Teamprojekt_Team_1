@@ -5,6 +5,7 @@ const {can}=require('./team-permissions');
 const {service}=require('./twin');
 const {mergeThresholds,METRIC_META}=require('./twin/thresholdRules');
 const {liveClimate,climateHistory,RANGES}=require('./live-climate');
+const {roomHeating}=require('./room-heating');
 const {haTelemetry,haRoomTemperatures,haRoomClimate}=require('./ha-import');
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
@@ -191,7 +192,19 @@ function telemetryRouter(db,requireAccount){
  r.get(base+'/live',wrap(async(req,res)=>{
   const building=await accessibleBuilding(db,req.params.telemetryBuilding,req.account.id);
   if(!building)return res.status(404).json({error:'Gebäude nicht gefunden.'});
-  res.json(await liveClimate(db,building));
+  const now=Date.now();
+  const [climate,heating]=await Promise.all([
+   liveClimate(db,building,now),
+   can(req.buildingAccess,'structure')?roomHeating(db,building,{now}):[],
+  ]);
+  const byRoom=new Map(heating.map(room=>[room.id,room.heating]));
+  res.json({...climate,rooms:climate.rooms.map(room=>byRoom.has(room.id)?{...room,heating:byRoom.get(room.id)}:room)});
+ }));
+ r.get(base+'/heating',wrap(async(req,res)=>{
+  if(!can(req.buildingAccess,'structure'))fail('Für die Heizungsbewertung fehlen die Leserechte für Räume.',403);
+  const building=await accessibleBuilding(db,req.params.telemetryBuilding,req.account.id);
+  if(!building)return res.status(404).json({error:'Gebäude nicht gefunden.'});
+  res.json({rooms:await roomHeating(db,building)});
  }));
  r.get(base+'/history',wrap(async(req,res)=>{
   const building=await accessibleBuilding(db,req.params.telemetryBuilding,req.account.id);

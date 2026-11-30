@@ -34,7 +34,13 @@ enum LiveClimatePreview {
                             values.append(["metric": "co2", "value": 520 + i * 13, "measured_at": time, "stale": false, "provider": "home-assistant"])
                             sensors.append(["id": "co2-\(i)", "name": "CO₂ Seminarraum", "sensor_code": "sensor.co2_\(i)", "metric": "co2", "provider": "home-assistant", "value": 520 + i * 13, "measured_at": time, "stale": false])
                         }
-                        return ["id": room.id, "name": names[i % 10], "room_code": room.code, "floor_id": "f\(i / 20)", "values": values, "sensors": sensors]
+                        var result: [String: Any] = ["id": room.id, "name": names[i % 10], "room_code": room.code,
+                                                     "floor_id": "f\(i / 20)", "values": values, "sensors": sensors]
+                        if i == 7 {
+                            result["heating"] = ["target_c": 21.0, "actual_c": temperature(i), "difference_c": 3.6,
+                                                 "measured_at": time, "check_balancing": true]
+                        }
+                        return result
                     }]
         }
         if url.path.hasSuffix("/telemetry/history") {

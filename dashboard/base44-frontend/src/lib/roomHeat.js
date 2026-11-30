@@ -23,7 +23,7 @@ export function roomNumber(number, floorName, campus) {
   return code.toUpperCase();
 }
 
-export function roomReadings(floor, measurements, campus) {
+export function matchHeatRooms(floor, measurements, campus) {
   if (!floor || !measurements) return {};
   const level = floorLevel(floor.name);
   const matchingFloors = new Set(measurements.floors.filter(item =>
@@ -42,16 +42,16 @@ export function roomReadings(floor, measurements, campus) {
   for (const aliases of aliasesByRoom.values()) {
     for (const alias of aliases) aliasCounts.set(alias, (aliasCounts.get(alias) || 0) + 1);
   }
-  const readings = {};
+  const matches = {};
   for (const space of floor.rooms) {
     const byID = measurements.rooms.filter(room => room.ifc_global_id && space.globalIds.includes(room.ifc_global_id.trim()));
     const candidates = byID.length || matchingFloors.size !== 1 ? byID : measurements.rooms.filter(room => {
       const code = canonicalCode(room.room_code);
       return !room.ifc_global_id?.trim() && matchingFloors.has(room.floor_id) && aliasesByRoom.get(space.id).has(code);
     });
-    if (candidates.length !== 1 || !candidates[0].reading) continue;
+    if (candidates.length !== 1) continue;
     const [match] = candidates;
-    if (byID.length || aliasCounts.get(canonicalCode(match.room_code)) === 1) readings[space.id] = match.reading;
+    if (byID.length || aliasCounts.get(canonicalCode(match.room_code)) === 1) matches[space.id] = match;
   }
-  return readings;
+  return matches;
 }

@@ -3,7 +3,10 @@ import { mountMapEnvironment } from './map-environment.js';
 import { mountSynchronization } from './sync.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { IfcAPI, IFCSITE, IFCSPACE, IFCWALL, IFCWALLSTANDARDCASE, IFCWALLELEMENTEDCASE, IFCDOOR, IFCWINDOW, IFCROOF, IFCSLAB, IFCCOLUMN, IFCCOLUMNSTANDARDCASE } from 'web-ifc';
+import {
+  IfcAPI, IFCSITE, IFCSPACE, IFCWALL, IFCWALLSTANDARDCASE, IFCWALLELEMENTEDCASE, IFCDOOR, IFCWINDOW, IFCROOF, IFCSLAB,
+  IFCCOLUMN, IFCCOLUMNSTANDARDCASE, IFCFURNISHINGELEMENT, IFCFURNITURE, IFCSYSTEMFURNITUREELEMENT, IFCSTAIR, IFCSTAIRFLIGHT,
+} from 'web-ifc';
 import { ElementAppearance } from './interactions.js';
 import { mountCommands } from './commands.js';
 import { exampleIFC } from './example.js';
@@ -124,6 +127,11 @@ async function open() {
   const light = new THREE.DirectionalLight(0xfffbef, isBim ? 2.4 : 2.5); scene.add(light);
   const categories = new Map([[IFCWALL,'walls'],[IFCWALLSTANDARDCASE,'walls'],[IFCWALLELEMENTEDCASE,'walls'],[IFCDOOR,'doors'],[IFCWINDOW,'windows'],[IFCROOF,'roofs'],[IFCSLAB,'slabs']]);
   if (isRoomHeat || isBim) for (const type of [IFCCOLUMN, IFCCOLUMNSTANDARDCASE]) categories.set(type, 'columns');
+  if (isRoomHeat) {
+    for (const type of [IFCFURNISHINGELEMENT, IFCFURNITURE, IFCSYSTEMFURNITUREELEMENT, IFCSTAIR, IFCSTAIRFLIGHT]) {
+      categories.set(type, 'plan-details');
+    }
+  }
   const edgeMaterial = isBim ? new THREE.LineBasicMaterial({ color: '#445761', transparent: true, opacity: .24, depthWrite: false }) : null;
   root = new THREE.Group(); scene.add(root);
   let vertices = 0, meshes = 0;

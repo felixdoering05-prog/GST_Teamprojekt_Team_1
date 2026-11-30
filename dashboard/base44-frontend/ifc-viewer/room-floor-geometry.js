@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, EdgesGeometry, Matrix4, Vector3 } from 'three';
 import { IFCSPACE } from 'web-ifc';
 
 const EPSILON = .003;
@@ -6,6 +6,7 @@ const round = value => Math.round(value * 1000) / 1000;
 const pointKey = point => point.join(',');
 const edgeKey = (a, b) => [pointKey(a), pointKey(b)].sort().join('/');
 const svgPoint = point => point.join(' ');
+const edgePath = edges => Array.from(edges.values(), ([start, end]) => `M${svgPoint(start)}L${svgPoint(end)}`).join('');
 const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const triangleArea = ([a, b, c]) => Math.abs(cross(a, b, c)) / 2;
 const centroid = triangle => [0, 1].map(axis => triangle.reduce((sum, point) => sum + point[axis], 0) / 3);
@@ -51,7 +52,7 @@ function footprintOutline(triangles) {
   }
   return {
     key: [...edges.keys()].sort().join('|'),
-    path: [...edges.values()].map(([start, end]) => `M${svgPoint(start)}L${svgPoint(end)}`).join(''),
+    path: edgePath(edges),
   };
 }
 
@@ -136,18 +137,44 @@ function wallSection(mesh, height, edges) {
   }
 }
 
+function projectOutline(mesh, edges) {
+  const outline = new EdgesGeometry(mesh.geometry, 30);
+  const { position } = outline.attributes;
+  const vertex = new Vector3();
+  const point = index => {
+    vertex.fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld);
+    return [round(vertex.x), round(vertex.z)];
+  };
+  for (let i = 0; i < position.count; i += 2) {
+    const start = point(i), end = point(i + 1);
+    if (pointKey(start) !== pointKey(end)) edges.set(edgeKey(start, end), [start, end]);
+  }
+  outline.dispose();
+}
+
 export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes) {
   const edges = new Map();
+  const details = new Map();
   const bounds = new Box3();
   const height = floor.base + Math.min(1.2, (floor.cut - floor.base) * .8) + .0007;
   for (const mesh of meshes) {
-    if (!['walls', 'doors', 'windows', 'columns'].includes(elementTypes.get(mesh.userData.expressID))) continue;
+    const type = elementTypes.get(mesh.userData.expressID);
     const box = boundsByMesh.get(mesh);
+    if (type === 'plan-details') {
+      const storey = mesh.userData.storey;
+      if (storey === floor.id || (storey === undefined && box.min.y >= floor.base - .12 && box.min.y < height)) {
+        projectOutline(mesh, details);
+      }
+      continue;
+    }
+    if (!['walls', 'doors', 'windows', 'columns'].includes(type)) continue;
     if (box.min.y >= height || box.max.y <= height) continue;
     wallSection(mesh, height, edges);
   }
-  for (const points of edges.values()) {
-    for (const [x, z] of points) bounds.expandByPoint(new Vector3(x, 0, z));
+  for (const lines of [edges, details]) {
+    for (const points of lines.values()) {
+      for (const [x, z] of points) bounds.expandByPoint(new Vector3(x, 0, z));
+    }
   }
   for (const { plan } of floor.rooms) {
     const [minX, minZ, maxX, maxZ] = plan.bounds;
@@ -157,7 +184,8 @@ export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes) {
   if (bounds.isEmpty()) return null;
   return {
     viewBox: [bounds.min.x - 1, bounds.min.z - 1, bounds.max.x - bounds.min.x + 2, bounds.max.z - bounds.min.z + 2],
-    walls: [...edges.values()].map(([start, end]) => `M${svgPoint(start)}L${svgPoint(end)}`).join(''),
+    walls: edgePath(edges),
+    details: edgePath(details),
     rooms: floor.rooms.map(room => room.plan),
   };
 }
