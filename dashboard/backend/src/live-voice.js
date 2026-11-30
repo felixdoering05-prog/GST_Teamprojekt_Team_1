@@ -2,6 +2,8 @@ const {accountLimits,reached}=require('./account-limits');
 const {ifcContext}=require('./ifc-context');
 const {cachedWeather}=require('./building-weather');
 const {deviceContext}=require('./assistant-devices');
+const {liveClimate,climateOverview}=require('./live-climate');
+const {buildingAccess,can}=require('./team-permissions');
 const express=require('express');
 const {readFileSync}=require('node:fs');
 const {accessibleBuilding}=require('./collaboration');
@@ -9,6 +11,17 @@ const {aiEnabled,aiPreference,disabledMessage}=require('./ai-preferences');
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 async function initLiveVoice(db){await db.query(`CREATE TABLE IF NOT EXISTS app_live_voice_sessions(session_key TEXT PRIMARY KEY,usage_id INTEGER NOT NULL REFERENCES app_voice_usage(id) ON DELETE CASCADE,user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,building_id INTEGER NOT NULL REFERENCES app_buildings(id) ON DELETE CASCADE,preference_revision INTEGER NOT NULL,expires_at TIMESTAMPTZ NOT NULL DEFAULT now()+interval '120 seconds')`);}
+// Raumwerte nur, wenn die App sie anfordert (nach Zustimmung auf ihrer Sprachseite) und das Konto sie sehen darf.
+// Ein Fehler hier verhindert das Gespräch nicht.
+async function voiceClimate(db,building,account,requested){
+ if(!requested)return {};
+ try{
+  const access=await buildingAccess(db,building.id,account);
+  if(!can(access,'sensors')||!can(access,'structure'))return {};
+  const overview=climateOverview(await liveClimate(db,building));
+  return overview.metrics.length?{room_climate:overview}:{};
+ }catch{return {};}
+}
 // Signed WebSocket URLs are short-lived and must point to ElevenLabs' conversation endpoint only.
 function signedURL(value){if(typeof value!=='string'||value.length<40||value.length>4000)return false;try{const u=new URL(value);return u.protocol==='wss:'&&u.hostname==='api.elevenlabs.io'&&u.pathname==='/v1/convai/conversation'&&!u.username&&!u.password;}catch{return false;}}
 function liveVoiceRouter(db,requireAccount,options={}){
@@ -47,7 +60,8 @@ function liveVoiceRouter(db,requireAccount,options={}){
    const devices=(await db.query("SELECT name,kind,is_on FROM app_devices WHERE building_id=$1 AND mode='simulation' AND kind IN ('light','plug') ORDER BY id LIMIT 50",[req.liveBuilding.id])).rows;
    const documents=(await db.query('SELECT name,mime_type FROM app_documents WHERE building_id=$1 ORDER BY id DESC LIMIT 10',[req.liveBuilding.id])).rows;
    const modelFacts=await ifcContext(db,req.liveBuilding.id);
-   res.json({...(websocket?{signed_url:data.signed_url,transport:'websocket'}:{token:data.token}),session_id:sessionKey,max_seconds:120,dynamic_variables:{building_context:JSON.stringify({building_name:req.liveBuilding.name,...modelFacts,weather:await cachedWeather(db,req.liveBuilding.id),authorized_lights:await deviceContext(db,req.account.id,req.liveBuilding.id,options.homeAssistant||{}),latest_documents:documents,limitations:'Nur freigegebene Lampen dieses Kontos und Gebäudes dürfen mit control_lights gesteuert werden. Wetterwerte sind regionale Modellwerte/Prognosen mit Abrufzeit, keine Gebäudemessungen; Quelle und Alter beachten. Keine Dateiinhalte oder Geometrie. Listen sind begrenzte Ausschnitte.'})}});
+   const climate=await voiceClimate(db,req.liveBuilding,req.account.id,req.query.room_climate==='1');
+   res.json({...(websocket?{signed_url:data.signed_url,transport:'websocket'}:{token:data.token}),session_id:sessionKey,max_seconds:120,dynamic_variables:{building_context:JSON.stringify({building_name:req.liveBuilding.name,...modelFacts,...climate,weather:await cachedWeather(db,req.liveBuilding.id),authorized_lights:await deviceContext(db,req.account.id,req.liveBuilding.id,options.homeAssistant||{}),latest_documents:documents,limitations:'Nur freigegebene Lampen dieses Kontos und Gebäudes dürfen mit control_lights gesteuert werden. Wetterwerte sind regionale Modellwerte/Prognosen mit Abrufzeit, keine Gebäudemessungen; Quelle und Alter beachten. '+(climate.room_climate?'Fragen zu Raumtemperatur, CO₂ und Luftfeuchte mit room_climate beantworten und den Stand nennen: Werte vom Gesprächsbeginn, keine laufende Messung. Nicht mit der Außentemperatur verwechseln. ':'')+'Keine Dateiinhalte oder Geometrie. Listen sind begrenzte Ausschnitte.'})}});
   }catch(e){await db.query("UPDATE app_voice_usage SET status='failed' WHERE id=$1",[usage]);if(e.status)throw e;fail('Live-Verbindung nicht erreichbar.',503);}
  }));
  r.get(base+'/:session',wrap(async(req,res)=>{
