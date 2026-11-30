@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/Field';
 import { useToast } from '@/components/ui/use-toast';
 import { base44, request } from '@/api/base44Client';
-import useD21Data from '@/hooks/useD21Data';
+import useD21Data, { SERIES_HOURS } from '@/hooks/useD21Data';
 import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { METRIC_KEYS, metric as metricDef } from '@/lib/metrics';
 import { readingsForRoom, roomSeries, seriesByHour } from '@/lib/roomMetrics';
@@ -57,6 +57,8 @@ export default function Sensors() {
   const activeSensors = data.sensors.filter((s) => s.status === 'aktiv').length;
   const faultySensors = data.sensors.filter((s) => s.status !== 'aktiv').length;
   const openAlerts = data.alerts.filter((a) => a.status === 'offen').length;
+  const chartReadings = view === 'uebersicht' ? data.series.filter((reading) => reading.metric === 'temperature' || reading.metric === 'co2') : [];
+  const chartEnd = Date.now();
 
   const runCheck = async () => {
     setRunning(true);
@@ -127,9 +129,12 @@ export default function Sensors() {
         <StatCard label="Messwerte (24 h)" value={data.series.length.toLocaleString('de-DE')} hint={`${data.counts.demo.toLocaleString('de-DE')} Demo · ${data.counts.real.toLocaleString('de-DE')} echt`} icon={SlidersHorizontal} />
         <StatCard label="Offene Meldungen" value={`${openAlerts}`} hint="regelbasiert erkannt" icon={SlidersHorizontal} tone={openAlerts ? 'warn' : 'ok'} />
       </section>
-      {data.series.some((reading) => reading.metric === 'temperature' || reading.metric === 'co2') && <TrendChart
-        data={seriesByHour(data.series, ['temperature', 'co2'])}
-        demoShare={data.counts.demo / data.series.length}
+      {chartReadings.length > 0 && <TrendChart
+        data={seriesByHour(chartReadings)}
+        start={new Date(chartEnd - SERIES_HOURS * 3600000).toISOString()}
+        end={new Date(chartEnd).toISOString()}
+        hours={SERIES_HOURS}
+        demoShare={chartReadings.filter(reading => reading.source !== 'real').length / chartReadings.length}
         description="Stundenmittel der Temperatur- und CO₂-Sensoren in der Gebäudeauswahl."
       />}
       </>}

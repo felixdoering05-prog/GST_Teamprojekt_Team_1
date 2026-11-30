@@ -75,6 +75,12 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .workspace-navigation .workspace-navigation-control {
+    transition: none;
+  }
+}
+
 @media (max-width: 559px) {
   .workspace-header {
     border-radius: 1rem;

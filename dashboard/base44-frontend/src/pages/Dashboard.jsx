@@ -19,7 +19,7 @@ import useD21Data from '@/hooks/useD21Data';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { base44 } from '@/api/base44Client';
-import { readingsForRoom, seriesByHour, statusForRoom } from '@/lib/roomMetrics';
+import { readingsForRoom, statusFromReadings } from '@/lib/roomMetrics';
 import { formatNumber } from '@/lib/metrics';
 import { formatDateTime } from '@/lib/dates';
 
@@ -32,17 +32,20 @@ const VIEWS = [
 export default function Dashboard() {
   const scope = useBuildingScope();
   const [view, chooseView] = useWorkspaceView(VIEWS);
-  const data = useD21Data('', { buildingIDs: scope.readable('overview').map(row => row.id).join(','), refreshMs: 60000 });
+  const data = useD21Data('', { buildingIDs: scope.readable('overview').map(row => row.id).join(','), refreshMs: 60000, dashboard: true });
   const projectBuildings = useWidgetBuildings();
   const [seeding, setSeeding] = useState(false);
   const { toast } = useToast();
 
-  const { loading, error, building, floors, rooms, sensors, latest, thresholds, alerts, series, counts } = data;
+  const { loading, error, building, floors, rooms, sensors, latest, thresholds, alerts, summary } = data;
 
   const floorLabel = (room) => (floors.find((f) => f.id === room.floor_id) || {}).name || '';
 
   const roomEntries = rooms
-    .map((room) => ({ room, readings: readingsForRoom(room, sensors, latest, thresholds), status: statusForRoom(room, sensors, latest, thresholds) }))
+    .map(room => {
+      const readings = readingsForRoom(room,sensors,latest,thresholds);
+      return {room,readings,status:statusFromReadings(readings)};
+    })
     .sort((a, b) => String(a.room.room_code).localeCompare(String(b.room.room_code), 'de'));
 
   const avgOf = (metricKey) => {
@@ -54,12 +57,15 @@ export default function Dashboard() {
     return values.reduce((a, b) => a + b, 0) / values.length;
   };
 
+  const measuredRooms = roomEntries.filter(room=>room.status!=='unknown').length;
   const okRooms = roomEntries.filter((r) => r.status === 'ok').length;
   const criticalRooms = roomEntries.filter((r) => r.status === 'critical').length;
   const openAlerts = alerts.filter((a) => a.status === 'offen');
   const activeSensors = sensors.filter((s) => s.status === 'aktiv').length;
-  const chartData = seriesByHour(series);
-  const demoShare = series.length ? counts.demo / series.length : 0;
+  const counts = summary?.counts ?? {demo:0,real:0};
+  const sampleCount = counts.demo + counts.real;
+  const demoShare = sampleCount ? counts.demo / sampleCount : 0;
+  const readingSource = demoShare > 0.5 ? 'demo' : 'real';
 
   const seed = async () => {
     setSeeding(true);
@@ -132,16 +138,16 @@ export default function Dashboard() {
     metrics: () => (<div className="space-y-2"><section aria-label="Gebäudekennzahlen" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           label="Räume im Sollbereich"
-          value={`${okRooms} / ${rooms.length}`}
-          hint={criticalRooms ? `${criticalRooms} Raum/Räume kritisch` : 'Keine kritischen Räume'}
+          value={measuredRooms ? `${okRooms} / ${measuredRooms}` : '–'}
+          hint={measuredRooms ? `${criticalRooms} kritisch · ${rooms.length-measuredRooms} ohne Messwert` : 'Keine auswertbaren Raummesswerte'}
           icon={Gauge}
-          tone={criticalRooms ? 'crit' : 'ok'}
+          tone={criticalRooms ? 'crit' : measuredRooms && okRooms===measuredRooms ? 'ok' : 'default'}
         />
         <StatCard label="Offene Meldungen" value={`${openAlerts.length}`} hint="regelbasiert erkannt" icon={BellRing} tone={openAlerts.length ? 'warn' : 'ok'} />
         <StatCard label="Sensoren aktiv" value={`${activeSensors} / ${sensors.length}`} hint="Zugeordnete Sensoren im Gebäude" icon={Radio} tone="primary" />
       </section>
-      <p className="dashboard-source-note">Messwerte im Betrachtungszeitraum: {counts.demo.toLocaleString('de-DE')} Demo · {counts.real.toLocaleString('de-DE')} echt{series.length ? ` · Stand ${formatDateTime(series[0]?.measured_at)}` : ''} · <Link to="/heat-map" className="underline underline-offset-2">Frankfurter Wetterdaten & Heat map</Link></p></div>),
-    trend: () => <TrendChart data={chartData} demoShare={demoShare} />,
+      <p className="dashboard-source-note">Messwerte im Betrachtungszeitraum: {counts.demo.toLocaleString('de-DE')} Demo · {counts.real.toLocaleString('de-DE')} echt{summary?.last ? ` · Stand ${formatDateTime(summary.last)}` : ''} · <Link to="/heat-map" className="underline underline-offset-2">Frankfurter Wetterdaten & Heat map</Link></p></div>),
+    trend: () => <TrendChart data={summary?.trend} start={summary?.start} end={summary?.end} demoShare={demoShare} />,
     warnings: () => <AlertList alerts={openAlerts} title="Offene Warnmeldungen" emptyText="Keine offenen Sensorwarnungen." />,
     rooms: () => rooms.length ? (<section>
         <div className="dashboard-section-heading">
@@ -151,7 +157,7 @@ export default function Dashboard() {
               Letzter Messwert je Raum, bewertet nach den hinterlegten Grenzwerten
             </p>
           </div>
-          <SourceBadge source={demoShare > 0.5 ? 'demo' : 'real'} />
+          {hasReadings && (counts.demo && counts.real ? <span className="text-xs text-muted-foreground">Echt und Demo</span> : <SourceBadge source={readingSource} />)}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {roomEntries.map((entry) => (
@@ -176,7 +182,8 @@ export default function Dashboard() {
   return (
     <div className="glass-dashboard space-y-5">
       <PageHeader workspace title="Kommandozentrale" description={scope.label}>
-        {hasReadings && <SourceBadge source={demoShare > 0.5 ? 'demo' : 'real'} labels={{ demo: 'Demo-Messwerte', real: 'Projektmesswerte' }} />}
+        {hasReadings && (counts.demo && counts.real ? <span className="glass-pill text-xs">Echt und Demo</span> :
+          <SourceBadge source={readingSource} labels={{ demo: 'Demo-Messwerte', real: 'Projektmesswerte' }} />)}
         <Button variant="outline" size="sm" onClick={data.reload} disabled={loading}><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />{loading ? 'Wird aktualisiert …' : 'Aktualisieren'}</Button>
       </PageHeader>
       <WorkspaceNavigation label="Bereiche der Kommandozentrale" items={VIEWS} value={view} onChange={chooseView} />
@@ -193,7 +200,7 @@ export default function Dashboard() {
       {view === 'uebersicht' && <WidgetBoard buildings={projectBuildings.isError ? [] : projectBuildings.data || []}
         renderWidget={item => widgetRenderers[item.id]?.(item)} />}
       {view === 'raumklima' && !loading && !error && <>
-        {hasReadings && widgetRenderers.trend()}
+        {sampleCount > 0 && widgetRenderers.trend()}
         {widgetRenderers.rooms()}
       </>}
       {view === 'betrieb' && <>
