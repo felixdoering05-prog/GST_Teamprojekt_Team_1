@@ -1,7 +1,9 @@
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import SourceBadge from '@/components/SourceBadge';
 
-export default function TrendChart({ data = [], start, end, demoShare = 0 }) {
+export default function TrendChart({
+  data = [], start, end, hours = 14, demoShare = 0, description = 'Stundenmittel der ausgewählten Gebäude',
+}) {
   const from=Date.parse(start), to=Date.parse(end);
   const timeLabel=value=>new Date(value).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
   const hour=3600000;
@@ -17,8 +19,8 @@ export default function TrendChart({ data = [], start, end, demoShare = 0 }) {
     <div className="surface overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">Verlauf der letzten 14 Stunden</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">Stundenmittel der ausgewählten Gebäude</p>
+          <h3 className="text-sm font-semibold text-foreground">{`Verlauf der letzten ${hours} Stunden`}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
         </div>
         {hasValues && (demoShare>0 && demoShare<1 ? <span className="text-xs text-muted-foreground">Echt und Demo</span> : <SourceBadge source={demoShare===1?'demo':'real'}/>)}
       </div>

@@ -1,6 +1,7 @@
 import GroupMedia from './GroupMedia';
 import PageHeader from '@/components/PageHeader';
-import { Tabs,TabsList,TabsTrigger,TabsContent } from '@/components/ui/tabs';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import { Tabs,TabsContent } from '@/components/ui/tabs';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Building2, FileBox, Images, Layers, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -96,7 +97,7 @@ export default function BuildingGroups({ buildings = [], groupID, section, onOpe
     const tabs=[['buildings','Gebäude',Building2],['gallery','Galerie',Images],['models','Pläne & 3D',FileBox]];
     const current=tabs.some(([id])=>id===section)?section:'buildings';
     return <div className="space-y-5">
-      <PageHeader title={group.name} description="Gebäudegruppe" badge={editable && (rename===null ?
+      <PageHeader workspace title={group.name} description="Gebäudegruppe" badge={editable && (rename===null ?
         <Button variant="ghost" size="icon" aria-label="Gruppennamen bearbeiten" title="Gruppennamen bearbeiten" onClick={()=>setRename(group.name)}><Pencil className="h-4 w-4"/></Button> :
         <form className="flex flex-wrap items-center gap-2" onSubmit={event=>{
           event.preventDefault();
@@ -120,7 +121,7 @@ export default function BuildingGroups({ buildings = [], groupID, section, onOpe
         <Button type="button" variant="ghost" onClick={()=>setAdding(false)}>Schließen</Button>
       </form>}
       <Tabs value={current} onValueChange={tab=>onOpenGroup(group.id,tab)} className="space-y-5">
-        <div className="overflow-x-auto pb-1"><TabsList aria-label="Bereiche der Gebäudegruppe" className="h-auto w-max gap-1 rounded-full p-1.5">{tabs.map(([id,label,Icon])=><TabsTrigger key={id} value={id} className="rounded-full px-4 py-2.5"><Icon className="mr-2 h-4 w-4"/>{label}</TabsTrigger>)}</TabsList></div>
+        <WorkspaceNavigation tabs label="Bereiche der Gebäudegruppe" items={tabs.map(([value, label, icon]) => ({ value, label, icon }))} />
         {['gallery','models'].map(tab=><TabsContent key={tab} value={tab}>{group.partial || (!group.buildings.length && !active.is_owner) ? <p>Für Gruppendateien ist Zugriff auf die gesamte Gruppe erforderlich.</p> : <GroupMedia path={path+'/files'} section={tab} editable={editable}/>}</TabsContent>)}
         <TabsContent value="buildings" className="space-y-4">{density}<div className={grids[columns]}>{group.visibleBuildings.map(building=><div key={building.id} className="space-y-1"><BuildingCard building={building} columns={columns} onOpen={onOpenBuilding}/>{editable && <Button variant="ghost" size="sm" disabled={mutation.isPending} onClick={()=>{if(window.confirm('„'+building.name+'“ aus dieser Gruppe entfernen? Das Gebäude bleibt erhalten.'))mutation.mutate({path:path+'/buildings/'+building.id,method:'DELETE'});}} aria-label={building.name+' aus Gruppe entfernen'}>{columns===3?'Aus Gruppe entfernen':<Trash2 className="h-4 w-4"/>}</Button>}</div>)}</div>
           {!group.visibleBuildings.length && <p className="surface p-5">In dieser Gruppe sind keine sichtbaren Gebäude.</p>}

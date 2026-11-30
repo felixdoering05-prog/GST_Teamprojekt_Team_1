@@ -12,6 +12,8 @@ import IFCModelFrame from '@/components/bim/IFCModelFrame';
 import RoomHeatMap from '@/components/bim/RoomHeatMap';
 import RoomAnomalyList from '@/components/bim/RoomAnomalyList';
 import BuildingSectionSelect from '@/components/rooms/BuildingSectionSelect';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
+import PageHeader from '@/components/PageHeader';
 import { readingStatus } from '@/lib/roomAlerts';
 import { HEAT_GRADIENT, HEAT_STOPS, ROOM_TEMPERATURE_SCENARIOS, SEASONS, heatColor, scenarioConditions, scenarioDate, seasonForDay, surfaceTemperature } from '../../ifc-viewer/heat-simulation.js';
 import { createWeatherProfile } from '../../ifc-viewer/weather-profile.js';
@@ -19,10 +21,10 @@ import '@/components/bim/heatmap.css';
 
 const ICONS = { spring: Leaf, summer: Sun, autumn: Leaf, winter: Snowflake };
 const MODES = [
-  { value: 'floors', label: 'Geschosspläne', detail: 'Grundriss und 3D-Schnitt', Icon: Grid2X2 },
-  { value: 'rooms', label: 'Raummesswerte', detail: 'Messwerte im IFC-Modell', Icon: Thermometer },
-  { value: 'room-simulation', label: 'Raumsimulation', detail: 'Beispielwerte im IFC-Modell', Icon: Box },
-  { value: 'campus', label: 'Campus-Simulation', detail: 'Historische DWD-Wetterdaten', Icon: Map },
+  { value: 'floors', label: 'Geschosspläne', detail: 'Grundriss und 3D-Schnitt', icon: Grid2X2 },
+  { value: 'rooms', label: 'Raummesswerte', detail: 'Messwerte im IFC-Modell', icon: Thermometer },
+  { value: 'room-simulation', label: 'Raumsimulation', detail: 'Beispielwerte im IFC-Modell', icon: Box },
+  { value: 'campus', label: 'Campus-Simulation', detail: 'Historische DWD-Wetterdaten', icon: Map },
 ];
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const monthDays = MONTHS.map((_, index) => Math.round((Date.UTC(2025, index, 15) - Date.UTC(2025, 0, 1)) / 86400000));
@@ -265,29 +267,18 @@ export default function HeatMap() {
   const [params, setParams] = useSearchParams();
   const mode = MODES.find(item => item.value === params.get('mode'))?.value || 'floors';
   function setMode(value) {
+    if (value === mode) return;
     const next = new URLSearchParams(params);
     next.set('mode', value);
     next.delete('focusRoom');
     setParams(next, { preventScrollReset: true });
   }
   return <div className="heatmap-page space-y-4">
-    <header className="heatmap-header">
-      <div>
-        <h2 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">Temperaturverteilung</h2>
-      </div>
+    <PageHeader workspace title="Temperaturverteilung" description={mode === 'campus' ? undefined : scope.label}>
       {mode !== 'campus' && (!selection.building || selection.buildings.length > 1) &&
         <div className="heatmap-building-choice"><BuildingSectionSelect selection={selection} /></div>}
-    </header>
-    <div className="surface heatmap-mode-nav" role="group" aria-label="Heatmap-Modus">
-      {MODES.map(({ value, label, detail, Icon }) => <button key={value} type="button" aria-pressed={value === mode}
-        aria-labelledby={`heatmap-mode-${value}`} aria-describedby={`heatmap-mode-${value}-detail`} onClick={() => setMode(value)}>
-        <Icon aria-hidden="true" />
-        <span className="min-w-0">
-          <strong id={`heatmap-mode-${value}`} className="block text-xs font-semibold sm:text-sm">{label}</strong>
-          <span id={`heatmap-mode-${value}-detail`} className="hidden text-[11px] leading-snug sm:block">{detail}</span>
-        </span>
-      </button>)}
-    </div>
+    </PageHeader>
+    <WorkspaceNavigation label="Heatmap-Modus" items={MODES} value={mode} onChange={setMode} />
     {mode === 'campus' ? <CampusHeatMap buildingIDs={scope.readable('bim').map(row => row.id).join(',')} />
       : selection.building && <BuildingHeatMap key={selection.building.id} building={selection.building} mode={mode} />}
   </div>;

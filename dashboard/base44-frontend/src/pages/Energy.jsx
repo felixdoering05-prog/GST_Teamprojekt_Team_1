@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, BatteryCharging, CalendarDays, ChevronDown, Droplet, Droplets, Flame, Gauge, LayoutGrid, Plus, ReceiptText, Settings2, SlidersHorizontal, Sun, Zap } from 'lucide-react';
 import { base44, request } from '@/api/base44Client';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import { SelectField, TextField } from '@/components/Field';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
@@ -262,7 +263,7 @@ export default function Energy() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Energie" description={selection.label}>
+      <PageHeader workspace title="Energie" description={selection.label}>
         {canImport && <Button variant="outline" size="sm" disabled={importing} onClick={importHistory}>{importing ? 'Import läuft …' : 'Gebäudepass-Demo übernehmen'}</Button>}
         {editableBuildings.length > 0 && <Button size="sm" onClick={() => setDialog(true)}><Plus aria-hidden /> Ablesung erfassen</Button>}
       </PageHeader>
@@ -290,13 +291,12 @@ export default function Energy() {
       </div>
       {family && (
         <div className="energy-controls">
-          <nav className="energy-section-nav" aria-label="Bereiche im Energie-Reiter">
-            {SECTIONS.map(({ key, title, water, icon, waterIcon }) => {
-              const Icon = family === 'wasser' && waterIcon ? waterIcon : icon;
-              return <button key={key} type="button" aria-pressed={section === key}
-                onClick={() => update({ ansicht: key === 'uebersicht' ? '' : key })}><Icon size={16} aria-hidden />{family === 'wasser' && water ? water : title}</button>;
-            })}
-          </nav>
+          <WorkspaceNavigation label="Bereiche im Energie-Reiter" value={section}
+            items={SECTIONS.map(({ key, title, water, icon, waterIcon }) => ({
+              value: key, label: family === 'wasser' && water ? water : title,
+              icon: family === 'wasser' && waterIcon ? waterIcon : icon,
+            }))}
+            onChange={(key) => { if (key !== section) update({ ansicht: key === 'uebersicht' ? '' : key }); }} />
           {canConfigure && <Button variant="outline" className="rounded-xl" onClick={() => setShowSources(true)}><Settings2 /> Messquellen und Tarife</Button>}
         </div>
       )}

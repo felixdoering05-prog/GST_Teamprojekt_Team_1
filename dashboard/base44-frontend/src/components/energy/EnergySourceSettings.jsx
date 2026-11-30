@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import { Plus, X } from 'lucide-react';
 import { request } from '@/api/base44Client';
 import { SelectField, TextField } from '@/components/Field';
@@ -35,7 +34,7 @@ function SourceForm({ data, family, onSave, saving, error }) {
     <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); onSave(draft, data.revision); }}>
       {!data.sensors.length && (
         <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-          Wähle die Sensoren für dieses Gebäude in den <Link className="font-medium underline" to="/daten">Daten-Einstellungen</Link> aus.
+          Wähle die Sensoren für dieses Gebäude über die Home-Assistant-Verbindung in der Nala-iPhone-App aus.
         </p>
       )}
       <fieldset className="grid gap-3 sm:grid-cols-2">

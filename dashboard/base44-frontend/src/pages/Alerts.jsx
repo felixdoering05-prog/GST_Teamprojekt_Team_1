@@ -4,8 +4,9 @@ import { useBuildingScope, buildingScopeHeaders } from '@/hooks/useBuildingScope
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { BellRing, Check, CheckCircle2, MapPin, RefreshCw, ShieldAlert, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { BellRing, Check, CheckCircle2, ClipboardList, MapPin, RefreshCw, ShieldAlert, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import StatCard from '@/components/StatCard';
 import BuildingIssues from '@/components/BuildingIssues';
 import EmptyState from '@/components/EmptyState';
@@ -37,6 +38,13 @@ export default function Alerts() {
   const reminders = canTasks && !params.has('issue') && !params.has('alert') && params.get('ansicht')==='erinnerungen';
   const tasks = !reminders && canTasks && (!canIssues || (!params.has('issue') && !params.has('alert') && params.get('ansicht')==='aufgaben'));
   const warnings = !params.has('issue') && (params.has('alert') || params.get('ansicht') === 'sensorwarnungen');
+  const view = reminders ? 'erinnerungen' : tasks ? 'aufgaben' : warnings ? 'sensorwarnungen' : 'maengel';
+  const tabs = [
+    ...(canIssues ? [{ value: 'maengel', label: 'Mängel', icon: Wrench },
+      { value: 'sensorwarnungen', label: 'Sensorwarnungen', icon: ShieldAlert }] : []),
+    ...(canTasks ? [{ value: 'aufgaben', label: 'Aufgaben', icon: ClipboardList },
+      { value: 'erinnerungen', label: 'Erinnerungen', icon: BellRing }] : []),
+  ];
 
   function choose(view) {
     const next = new URLSearchParams(params);
@@ -47,13 +55,8 @@ export default function Alerts() {
   }
 
   return <div className="space-y-5">
-    <PageHeader title="Meldungen" description={scope.label} />
-    <nav className="flex flex-wrap gap-2" aria-label="Meldungsarten">
-      {canIssues && <><Button variant={warnings || tasks || reminders ? 'outline' : 'default'} aria-pressed={!warnings && !tasks && !reminders} onClick={() => choose('maengel')}>Mängel</Button>
-      <Button variant={warnings ? 'default' : 'outline'} aria-pressed={warnings} onClick={() => choose('sensorwarnungen')}>Sensorwarnungen</Button></>}
-      {canTasks && <Button variant={tasks?'default':'outline'} aria-pressed={tasks} onClick={()=>choose('aufgaben')}>Aufgaben</Button>}
-      {canTasks && <Button variant={reminders?'default':'outline'} aria-pressed={reminders} onClick={()=>choose('erinnerungen')}>Erinnerungen</Button>}
-    </nav>
+    <PageHeader workspace title="Meldungen" description={scope.label} />
+    <WorkspaceNavigation label="Meldungsarten" items={tabs} value={view} onChange={choose} />
     {reminders ? <ScheduleReminders/> : tasks ? <BuildingSchedules tasksOnly/> : warnings ? <SensorAlerts /> : <BuildingIssues />}
   </div>;
 }

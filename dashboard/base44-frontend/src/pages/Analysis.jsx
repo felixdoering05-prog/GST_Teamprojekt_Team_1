@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { BrainCircuit, RefreshCw, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Activity, BrainCircuit, LayoutDashboard, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import StatCard from '@/components/StatCard';
 import EmptyState from '@/components/EmptyState';
 import FindingCard from '@/components/analysis/FindingCard';
@@ -9,21 +10,32 @@ import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/Field';
 import { useToast } from '@/components/ui/use-toast';
 import useD21Data from '@/hooks/useD21Data';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { buildingScopeHeaders, useBuildingScope } from '@/hooks/useBuildingScope';
 import { request } from '@/api/base44Client';
 import { analyseRoom, analysisSummary } from '@/lib/analysis';
 
+const VIEWS = [
+  { value: 'uebersicht', label: 'Übersicht', icon: LayoutDashboard },
+  { value: 'auffaelligkeiten', label: 'Auffälligkeiten', icon: ShieldAlert },
+];
+const ASSETS_VIEW = { value: 'anlagen', label: 'Anlagentrends', icon: Activity };
+
 export default function Analysis() {
   const scope = useBuildingScope();
   const buildings = scope.readable('analysis');
+  const trendBuildings = buildings.filter(building => scope.can(building.id, 'maintenance'));
+  const views = trendBuildings.length ? [...VIEWS, ASSETS_VIEW] : VIEWS;
+  const [view, chooseView] = useWorkspaceView(views);
   return <div className="space-y-5">
-    <PageHeader title="KI-Analyse" description="Messwerte und Trends technischer Anlagen auswerten." />
-    <AssetTrends buildings={buildings.filter(building => scope.can(building.id, 'maintenance'))} />
-    <RoomAnalysis buildings={buildings} />
+    <PageHeader workspace title="KI-Analyse" description={scope.label} />
+    <WorkspaceNavigation label="Analysebereiche" items={views} value={view} onChange={chooseView} />
+    {view === 'anlagen' && <AssetTrends buildings={trendBuildings} />}
+    <div hidden={view === 'anlagen'}><RoomAnalysis buildings={buildings} view={view} /></div>
   </div>;
 }
 
-function RoomAnalysis({ buildings }) {
+function RoomAnalysis({ buildings, view }) {
   const editableBuildings = buildings.filter(building => building.is_owner);
   const data = useD21Data('', { buildingIDs: buildings.map(building => building.id).join(',') });
   const { toast } = useToast();
@@ -105,6 +117,7 @@ function RoomAnalysis({ buildings }) {
         </Button>}
       </PageHeader>
 
+      {view === 'uebersicht' && <>
       <div className="surface flex flex-wrap items-start gap-4 border-l-4 border-l-cyan-500 p-5">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-50 text-cyan-700">
           <Sparkles className="h-5 w-5" />
@@ -124,7 +137,22 @@ function RoomAnalysis({ buildings }) {
         <StatCard label="Trends" value={`${trendFindings.length}`} hint="Messgrößen mit steigendem oder fallendem Verlauf" icon={RefreshCw} />
         <StatCard label="Messwerte im Zeitraum" value={data.series.length.toLocaleString('de-DE')} hint="letzte 24 Stunden (Stundenwerte)" icon={SlidersHorizontal} />
       </section>
+      {summary.causes.length > 0 && (
+        <section className="surface p-5">
+          <h3 className="font-heading text-sm font-semibold text-foreground">Häufigste mögliche Ursachen im Gebäude</h3>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+            {summary.causes.map((cause) => (
+              <li key={cause} className="flex gap-2 text-xs text-muted-foreground">
+                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-cyan-500" />
+                {cause}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      </>}
 
+      {view === 'auffaelligkeiten' && <>
       <section className="surface p-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <SelectField
@@ -154,20 +182,6 @@ function RoomAnalysis({ buildings }) {
         </div>
       </section>
 
-      {summary.causes.length ? (
-        <section className="surface p-5">
-          <h3 className="font-heading text-sm font-semibold text-foreground">Häufigste mögliche Ursachen im Gebäude</h3>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {summary.causes.map((cause) => (
-              <li key={cause} className="flex gap-2 text-xs text-muted-foreground">
-                <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-cyan-500" />
-                {cause}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       <section className="space-y-4">
         <h3 className="font-heading text-lg font-semibold text-foreground">Auffälligkeiten ({findings.length})</h3>
         {findings.length === 0 ? (
@@ -190,6 +204,7 @@ function RoomAnalysis({ buildings }) {
           </div>
         )}
       </section>
+      </>}
     </div>
   );
 }

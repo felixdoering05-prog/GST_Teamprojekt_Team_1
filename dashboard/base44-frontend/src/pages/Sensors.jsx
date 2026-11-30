@@ -1,7 +1,8 @@
 import { buildingScopeHeaders, useBuildingScope } from '@/hooks/useBuildingScope';
 import { useState } from 'react';
-import { Cpu, Plus, Radio, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Activity, Cpu, LayoutDashboard, Plus, Radio, RefreshCw, SlidersHorizontal, Wifi } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import StatCard from '@/components/StatCard';
 import EmptyState from '@/components/EmptyState';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -10,18 +11,31 @@ import RoomSeriesChart from '@/components/sensors/RoomSeriesChart';
 import SensorTable from '@/components/sensors/SensorTable';
 import SensorDialog from '@/components/sensors/SensorDialog';
 import AlertList from '@/components/dashboard/AlertList';
+import TrendChart from '@/components/dashboard/TrendChart';
 import RuViewPanel from '@/components/sensors/RuViewPanel';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/Field';
 import { useToast } from '@/components/ui/use-toast';
 import { base44, request } from '@/api/base44Client';
-import useD21Data from '@/hooks/useD21Data';
+import useD21Data, { SERIES_HOURS } from '@/hooks/useD21Data';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { METRIC_KEYS, metric as metricDef } from '@/lib/metrics';
-import { readingsForRoom, roomSeries } from '@/lib/roomMetrics';
+import { readingsForRoom, roomSeries, seriesByHour } from '@/lib/roomMetrics';
+import { useAppearance } from '@/lib/Appearance';
+
+const VIEWS = [
+  { value: 'uebersicht', label: 'Übersicht', icon: LayoutDashboard },
+  { value: 'verlaeufe', label: 'Verläufe', icon: Activity },
+  { value: 'sensoren', label: 'Sensorbestand', icon: Cpu },
+];
+const PRESENCE_VIEW = { value: 'praesenz', label: 'Präsenz', icon: Wifi };
 
 export default function Sensors() {
   const scope = useBuildingScope();
+  const { value: appearance } = useAppearance();
   const buildings = scope.readable('sensors');
+  const views = appearance.ruview_enabled && buildings.length ? [...VIEWS, PRESENCE_VIEW] : VIEWS;
+  const [view, chooseView] = useWorkspaceView(views);
   const editableBuildings = buildings.filter(row => scope.can(row.id, 'sensors', 'edit'));
   const checkBuildings = buildings.filter(row => row.is_owner);
   const buildingIDs = buildings.map(row => row.id).join(',');
@@ -43,6 +57,8 @@ export default function Sensors() {
   const activeSensors = data.sensors.filter((s) => s.status === 'aktiv').length;
   const faultySensors = data.sensors.filter((s) => s.status !== 'aktiv').length;
   const openAlerts = data.alerts.filter((a) => a.status === 'offen').length;
+  const chartReadings = view === 'uebersicht' ? data.series.filter((reading) => reading.metric === 'temperature' || reading.metric === 'co2') : [];
+  const chartEnd = Date.now();
 
   const runCheck = async () => {
     setRunning(true);
@@ -83,40 +99,17 @@ export default function Sensors() {
     }
   };
 
-  if (data.loading) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-primary" />
-      </div>
-    );
-  }
-
-  if (!data.sensors.length) {
-    return (
-      <div>
-        <PageHeader title="Sensorik" description={scope.label} />
-        <EmptyState
-          icon={Radio}
-          title="Noch keine Sensoren angelegt"
-          description="Sensoren messen genau eine Messgröße und werden einem Raum zugeordnet. Anschließend können Messwerte per CSV importiert werden."
-          children={editableBuildings.length > 0 && <Button onClick={() => setSensorState({ open: true, sensor: null })}>Sensor anlegen</Button>}
-        />
-        <div className="mt-5"><RuViewPanel buildings={scope.readable('sensors')} /></div>
-        <SensorDialog open={sensorState.open} onOpenChange={(open) => setSensorState((s) => ({ ...s, open }))} sensor={sensorState.sensor} buildings={editableBuildings} rooms={data.rooms} onSaved={data.reload} />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5">
       <PageHeader
+        workspace
         title="Sensorik"
         description={scope.label}
       >
-        <Button variant="outline" size="sm" onClick={data.reload}>
+        <Button variant="outline" size="sm" onClick={data.reload} disabled={data.loading}>
           <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Aktualisieren
         </Button>
-        {checkBuildings.length > 0 && <Button variant="outline" size="sm" onClick={runCheck} disabled={running}>
+        {checkBuildings.length > 0 && data.sensors.length > 0 && <Button variant="outline" size="sm" onClick={runCheck} disabled={running}>
           <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> {running ? 'Prüflauf läuft …' : 'Prüflauf starten'}
         </Button>}
         {editableBuildings.length > 0 && <Button size="sm" onClick={() => setSensorState({ open: true, sensor: null })}>
@@ -124,24 +117,38 @@ export default function Sensors() {
         </Button>}
       </PageHeader>
 
-      <RuViewPanel buildings={scope.readable('sensors')} />
+      <WorkspaceNavigation label="Sensorik-Bereiche" items={views} value={view} onChange={chooseView} />
+      {view === 'praesenz' && <RuViewPanel buildings={buildings} />}
+      {view !== 'praesenz' && data.loading && <p role="status" className="surface p-5 text-sm text-muted-foreground">Sensordaten werden geladen …</p>}
+      {view !== 'praesenz' && data.error && <p role="alert" className="surface p-5 text-sm text-destructive">{data.error}</p>}
 
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {view === 'uebersicht' && !data.loading && !data.error && <>
+      <section className="workspace-metrics" aria-label="Sensorik-Kennzahlen">
         <StatCard label="Sensoren aktiv" value={`${activeSensors}`} hint={`von ${data.sensors.length} Sensoren`} icon={Cpu} tone="primary" />
         <StatCard label="Inaktiv / defekt" value={`${faultySensors}`} hint="Sensoren mit Handlungsbedarf" icon={Radio} tone={faultySensors ? 'warn' : 'ok'} />
         <StatCard label="Messwerte (24 h)" value={data.series.length.toLocaleString('de-DE')} hint={`${data.counts.demo.toLocaleString('de-DE')} Demo · ${data.counts.real.toLocaleString('de-DE')} echt`} icon={SlidersHorizontal} />
         <StatCard label="Offene Meldungen" value={`${openAlerts}`} hint="regelbasiert erkannt" icon={SlidersHorizontal} tone={openAlerts ? 'warn' : 'ok'} />
       </section>
+      {chartReadings.length > 0 && <TrendChart
+        data={seriesByHour(chartReadings)}
+        start={new Date(chartEnd - SERIES_HOURS * 3600000).toISOString()}
+        end={new Date(chartEnd).toISOString()}
+        hours={SERIES_HOURS}
+        demoShare={chartReadings.filter(reading => reading.source !== 'real').length / chartReadings.length}
+        description="Stundenmittel der Temperatur- und CO₂-Sensoren in der Gebäudeauswahl."
+      />}
+      </>}
 
-      <section className="surface p-4">
+      {['verlaeufe', 'sensoren'].includes(view) && !data.loading && !data.error && data.sensors.length > 0 && <section className="surface p-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <SelectField
             label="Raum"
+            aria-label="Raum"
             value={roomFilter}
             onChange={(e) => setRoomFilter(e.target.value)}
             options={[{ value: 'all', label: 'Alle Räume' }, ...data.rooms.map((r) => ({ value: r.id, label: `${r.room_code} ${r.name}` }))]}
           />
-          <div className="space-y-1.5 sm:col-span-2">
+          {view === 'verlaeufe' && <div className="space-y-1.5 sm:col-span-2">
             <p className="text-xs font-medium text-foreground">Messgröße im Verlauf</p>
             <div className="flex flex-wrap gap-2">
               {METRIC_KEYS.map((key) => {
@@ -150,6 +157,7 @@ export default function Sensors() {
                   <button
                     key={key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setMetricKey(key)}
                     className={
                       active
@@ -162,11 +170,13 @@ export default function Sensors() {
                 );
               })}
             </div>
-          </div>
+          </div>}
         </div>
-      </section>
+      </section>}
 
-      {selectedRoom ? (
+      {view === 'verlaeufe' && !data.loading && !data.error && !selectedRoom && data.sensors.length > 0 &&
+        <p className="surface p-5 text-sm text-muted-foreground">Wähle einen Raum, um seine Verläufe zu sehen.</p>}
+      {view === 'verlaeufe' && !data.loading && !data.error && selectedRoom ? (
         <>
           <section className="grid gap-4 lg:grid-cols-3">
             {METRIC_KEYS.map((key) => (
@@ -196,7 +206,11 @@ export default function Sensors() {
         </>
       ) : null}
 
-      <section className="surface overflow-hidden">
+      {view !== 'praesenz' && !data.loading && !data.error && !data.sensors.length && <EmptyState
+        icon={Radio}
+        title="Noch keine Sensoren angelegt"
+        description="Messwerte werden über Sensoren erfasst, die einem Raum zugeordnet sind." />}
+      {view === 'sensoren' && !data.loading && !data.error && data.sensors.length > 0 && <section className="surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
           <h3 className="text-sm font-semibold text-foreground">
             {selectedRoom ? `Sensoren in ${selectedRoom.room_code} ${selectedRoom.name}` : `Alle Sensoren (${data.sensors.length})`}
@@ -211,7 +225,7 @@ export default function Sensors() {
           canEdit={sensor => scope.can(sensor.building_id, 'sensors', 'edit')}
           emptyText="Für diesen Raum sind keine Sensoren angelegt."
         />
-      </section>
+      </section>}
 
       <SensorDialog
         open={sensorState.open}

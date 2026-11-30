@@ -10,27 +10,11 @@
   --heatmap-ink: hsl(var(--accent-foreground));
 }
 
-.heatmap-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 2rem;
-}
-
 .heatmap-building-choice {
   flex: 0 1 16rem;
   min-width: min(100%, 12rem);
 }
 
-.heatmap-mode-nav {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .35rem;
-  padding: .35rem;
-}
-
-.heatmap-mode-nav button,
 .heatmap-switch button {
   display: flex;
   align-items: center;
@@ -42,26 +26,17 @@
   transition: background-color 140ms, border-color 140ms, color 140ms;
 }
 
-.heatmap-mode-nav button {
-  min-height: 3.2rem;
-  padding: .5rem .65rem;
-  text-align: left;
-}
-
-.heatmap-mode-nav button:hover,
 .heatmap-switch button:hover {
   background-color: hsl(var(--muted) / .65);
   color: hsl(var(--foreground));
 }
 
-.heatmap-mode-nav button[aria-pressed="true"],
 .heatmap-switch button[aria-pressed="true"] {
   border-color: hsl(var(--primary) / .23);
   background: var(--heatmap-selection);
   color: hsl(var(--foreground));
 }
 
-.heatmap-mode-nav button:focus-visible,
 .heatmap-switch button:focus-visible,
 .heatmap-metric-button:focus-visible,
 .heatmap-room-button:focus-visible,
@@ -70,7 +45,6 @@
   outline-offset: -2px;
 }
 
-.heatmap-mode-nav button > svg,
 .heatmap-switch button > svg {
   width: 1rem;
   height: 1rem;
@@ -392,7 +366,6 @@
 }
 
 @media (min-width: 42rem) {
-  .heatmap-mode-nav,
   .heatmap-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 

@@ -1,8 +1,10 @@
 import DueTasks from '@/components/DueTasks';
 import { useState } from 'react';
-import { Activity, ArrowUpRight, BellRing, Building2, Database, Droplets, Gauge, Layers, Radio, RefreshCw, Thermometer, Wind } from 'lucide-react';
+import { Activity, ArrowUpRight, BellRing, Building2, Database, Droplets, Gauge, Layers, LayoutDashboard, Radio, RefreshCw, Thermometer, Wind } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import StatCard from '@/components/StatCard';
+import PageHeader from '@/components/PageHeader';
+import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import SourceBadge from '@/components/SourceBadge';
 import EmptyState from '@/components/EmptyState';
 import AlertList from '@/components/dashboard/AlertList';
@@ -15,13 +17,21 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import useD21Data from '@/hooks/useD21Data';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
+import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { base44 } from '@/api/base44Client';
 import { readingsForRoom, statusFromReadings } from '@/lib/roomMetrics';
 import { formatNumber } from '@/lib/metrics';
 import { formatDateTime } from '@/lib/dates';
 
+const VIEWS = [
+  { value: 'uebersicht', label: 'Übersicht', icon: LayoutDashboard },
+  { value: 'raumklima', label: 'Raumklima', icon: Thermometer },
+  { value: 'betrieb', label: 'Betrieb', icon: BellRing },
+];
+
 export default function Dashboard() {
   const scope = useBuildingScope();
+  const [view, chooseView] = useWorkspaceView(VIEWS);
   const data = useD21Data('', { buildingIDs: scope.readable('overview').map(row => row.id).join(','), refreshMs: 60000, dashboard: true });
   const projectBuildings = useWidgetBuildings();
   const [seeding, setSeeding] = useState(false);
@@ -54,6 +64,8 @@ export default function Dashboard() {
   const activeSensors = sensors.filter((s) => s.status === 'aktiv').length;
   const counts = summary?.counts ?? {demo:0,real:0};
   const sampleCount = counts.demo + counts.real;
+  const demoShare = sampleCount ? counts.demo / sampleCount : 0;
+  const readingSource = demoShare > 0.5 ? 'demo' : 'real';
 
   const seed = async () => {
     setSeeding(true);
@@ -135,7 +147,7 @@ export default function Dashboard() {
         <StatCard label="Sensoren aktiv" value={`${activeSensors} / ${sensors.length}`} hint="Zugeordnete Sensoren im Gebäude" icon={Radio} tone="primary" />
       </section>
       <p className="dashboard-source-note">Messwerte im Betrachtungszeitraum: {counts.demo.toLocaleString('de-DE')} Demo · {counts.real.toLocaleString('de-DE')} echt{summary?.last ? ` · Stand ${formatDateTime(summary.last)}` : ''} · <Link to="/heat-map" className="underline underline-offset-2">Frankfurter Wetterdaten & Heat map</Link></p></div>),
-    trend: () => <TrendChart data={summary?.trend} start={summary?.start} end={summary?.end} demoShare={sampleCount?counts.demo/sampleCount:0} />,
+    trend: () => <TrendChart data={summary?.trend} start={summary?.start} end={summary?.end} demoShare={demoShare} />,
     warnings: () => <AlertList alerts={openAlerts} title="Offene Warnmeldungen" emptyText="Keine offenen Sensorwarnungen." />,
     rooms: () => rooms.length ? (<section>
         <div className="dashboard-section-heading">
@@ -145,7 +157,7 @@ export default function Dashboard() {
               Letzter Messwert je Raum, bewertet nach den hinterlegten Grenzwerten
             </p>
           </div>
-          <SourceBadge source={demoShare > 0.5 ? 'demo' : 'real'} />
+          {hasReadings && (counts.demo && counts.real ? <span className="text-xs text-muted-foreground">Echt und Demo</span> : <SourceBadge source={readingSource} />)}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {roomEntries.map((entry) => (
@@ -169,25 +181,35 @@ export default function Dashboard() {
 
   return (
     <div className="glass-dashboard space-y-5">
-      <div className="dashboard-heading">
-        <div><h2>Kommandozentrale</h2><p className="mt-2 text-xs text-muted-foreground">{scope.label} · Raumklima, Modell und Meldungen</p></div>
-        <div className="dashboard-heading-actions">
-          {hasReadings ? <SourceBadge source={demoShare > 0.5 ? 'demo' : 'real'} labels={{ demo: 'Demo-Messwerte', real: 'Projektmesswerte' }} /> : <span className="glass-pill text-xs">Keine Messwerte</span>}
-          <Button variant="outline" size="sm" onClick={data.reload} disabled={loading}><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />{loading ? 'Wird aktualisiert …' : 'Aktualisieren'}</Button>
-        </div>
-      </div>
+      <PageHeader workspace title="Kommandozentrale" description={scope.label}>
+        {hasReadings && (counts.demo && counts.real ? <span className="glass-pill text-xs">Echt und Demo</span> :
+          <SourceBadge source={readingSource} labels={{ demo: 'Demo-Messwerte', real: 'Projektmesswerte' }} />)}
+        <Button variant="outline" size="sm" onClick={data.reload} disabled={loading}><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />{loading ? 'Wird aktualisiert …' : 'Aktualisieren'}</Button>
+      </PageHeader>
+      <WorkspaceNavigation label="Bereiche der Kommandozentrale" items={VIEWS} value={view} onChange={chooseView} />
       {error && <EmptyState icon={Database} title="Messdaten konnten nicht geladen werden" description={error}>
         <Button onClick={data.reload}>Erneut versuchen</Button>
       </EmptyState>}
-      {!loading && !error && !rooms.length && (<section className="surface flex flex-wrap items-center justify-between gap-3 p-5" aria-labelledby="dashboard-start">
+      {view === 'uebersicht' && !loading && !error && !rooms.length && (<section className="surface flex flex-wrap items-center justify-between gap-3 p-5" aria-labelledby="dashboard-start">
           <div>
             <h2 id="dashboard-start" className="font-heading font-semibold">Erste Schritte</h2>
             <p className="mt-1 text-sm text-muted-foreground">Lege dein Gebäude an, lade Dateien hoch oder nimm eine Einladung an.</p>
           </div>
           <Button asChild><Link to="/gebaeude?start=1">Erste Schritte öffnen</Link></Button>
         </section>)}
-      <WidgetBoard buildings={projectBuildings.isError ? [] : projectBuildings.data || []}
-        renderWidget={item => widgetRenderers[item.id]?.(item)} />
+      {view === 'uebersicht' && <WidgetBoard buildings={projectBuildings.isError ? [] : projectBuildings.data || []}
+        renderWidget={item => widgetRenderers[item.id]?.(item)} />}
+      {view === 'raumklima' && !loading && !error && <>
+        {sampleCount > 0 && widgetRenderers.trend()}
+        {widgetRenderers.rooms()}
+      </>}
+      {view === 'betrieb' && <>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {widgetRenderers.issues({ id: 'issues' })}
+          {scope.readable('schedule').length > 0 && widgetRenderers.tasks()}
+        </div>
+        {!loading && !error && widgetRenderers.warnings()}
+      </>}
     </div>
   );
 }
