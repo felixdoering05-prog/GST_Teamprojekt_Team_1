@@ -9,6 +9,7 @@ import SourceBadge from '@/components/SourceBadge';
 import EmptyState from '@/components/EmptyState';
 import AlertList from '@/components/dashboard/AlertList';
 import RoomStatusCard from '@/components/dashboard/RoomStatusCard';
+import DashboardBoundary from '@/components/dashboard/DashboardBoundary';
 import TrendChart from '@/components/dashboard/TrendChart';
 import WidgetBoard from '@/components/dashboard/WidgetBoard';
 import { BuildingsWidget, IssueWidget, LinksWidget, MapWidget, ModelWidget, SystemWidget, useWidgetBuildings } from '@/components/dashboard/ProjectWidgets';
@@ -50,7 +51,7 @@ export default function Dashboard() {
 
   const avgOf = (metricKey) => {
     const values = Object.values(latest)
-      .filter((m) => m.metric === metricKey)
+      .filter((m) => m?.metric === metricKey)
       .map((m) => Number(m.value))
       .filter((v) => !Number.isNaN(v));
     if (!values.length) return null;
@@ -62,7 +63,7 @@ export default function Dashboard() {
   const criticalRooms = roomEntries.filter((r) => r.status === 'critical').length;
   const openAlerts = alerts.filter((a) => a.status === 'offen');
   const activeSensors = sensors.filter((s) => s.status === 'aktiv').length;
-  const counts = summary?.counts ?? {demo:0,real:0};
+  const counts = {demo:Number(summary?.counts?.demo)||0,real:Number(summary?.counts?.real)||0};
   const sampleCount = counts.demo + counts.real;
   const demoShare = sampleCount ? counts.demo / sampleCount : 0;
   const readingSource = demoShare > 0.5 ? 'demo' : 'real';
@@ -200,7 +201,7 @@ export default function Dashboard() {
       {view === 'uebersicht' && <WidgetBoard buildings={projectBuildings.isError ? [] : projectBuildings.data || []}
         renderWidget={item => widgetRenderers[item.id]?.(item)} />}
       {view === 'raumklima' && !loading && !error && <>
-        {sampleCount > 0 && widgetRenderers.trend()}
+        {sampleCount > 0 && <DashboardBoundary label="Messwertverlauf">{widgetRenderers.trend()}</DashboardBoundary>}
         {widgetRenderers.rooms()}
       </>}
       {view === 'betrieb' && <>
