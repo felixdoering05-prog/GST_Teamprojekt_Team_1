@@ -58,3 +58,5 @@ RADAR-003: [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11
 [29.11.2026 09:08 · Matter und SwiftUI: keine neue Empfehlung](berichte/2026-11-29-0908.md) – Controller-Voraussetzungen geprüft, RADAR-012 unverändert.
 
 [29.11.2026 16:55 · BCF und BIMCraft: keine neue Empfehlung](berichte/2026-11-29-1655.md) – RADAR-005 und RADAR-011 weiterführen.
+
+[30.11.2026 09:04 · SwiftUI und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-11-30-0904.md) – vorhandene Bewegungsreduktion und Wiederholungsprüfung weiterführen.
