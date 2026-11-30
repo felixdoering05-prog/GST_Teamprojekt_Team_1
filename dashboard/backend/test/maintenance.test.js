@@ -13,7 +13,9 @@ before(async()=>{
  const register=async n=>(await request('/auth/register','POST',{name:n,email:n.toLowerCase()+'@example.test',password:'SafeTestPassword'+n+'1'})).data;
  owner=await register('Owner');member=await register('Member');stranger=await register('Stranger');
  building=(await request('/buildings','POST',{name:'Haus'},owner.token)).data;
- await db.query("INSERT INTO app_building_members(building_id,user_id,status) VALUES($1,$2,'accepted')",[building.id,member.user.id]);
+ const roles=await require('../src/team-permissions').ensureBuildingRoles(db,building.id);
+ const maintenance=roles.find(role=>role.role_key==='maintenance');
+ await db.query("INSERT INTO app_building_members(building_id,user_id,status,role_id) VALUES($1,$2,'accepted',$3)",[building.id,member.user.id,maintenance.id]);
 });
 after(async()=>{await new Promise(r=>server.close(r));await db.close();});
 async function request(path,method='GET',body,session){
@@ -111,10 +113,10 @@ test('maintenance and building register share one document, including upload ret
  const opened = await fetch(`${url}/documents/${document.id}`,{headers:{'X-D21-Session':owner.token}});
  assert.deepEqual(Buffer.from(await opened.arrayBuffer()),bytes);
  await db.query(`UPDATE app_building_roles SET permissions=permissions||'{"documents":"read"}'::jsonb
-  WHERE building_id=$1 AND role_key='employee'`,[building.id]);
+  WHERE building_id=$1 AND role_key='maintenance'`,[building.id]);
  assert.equal((await upload(building.id,task.id,member.token)).status,403);
  await db.query(`UPDATE app_building_roles SET permissions=permissions||'{"documents":"edit","maintenance":"read"}'::jsonb
-  WHERE building_id=$1 AND role_key='employee'`,[building.id]);
+  WHERE building_id=$1 AND role_key='maintenance'`,[building.id]);
  assert.equal((await upload(building.id,task.id,member.token)).status,403);
  assert.equal((await request(`/maintenance/${task.id}`,'DELETE',undefined,owner.token)).status,200);
  assert.deepEqual(await list(building.id),[{...document,maintenance_id:null}]);

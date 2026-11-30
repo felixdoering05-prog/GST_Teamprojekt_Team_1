@@ -27,7 +27,7 @@ export default function RoomDialog({ open, onOpenChange, room, floors, building,
             occupants_max: room.occupants_max ?? '',
             notes: room.notes || '',
           }
-        : { ...EMPTY, floor_id: defaultFloorId || (floors[0] ? floors[0].id : '') },
+        : { ...EMPTY, floor_id: defaultFloorId ?? floors[0]?.id ?? '' },
     );
   }, [open, room, defaultFloorId, floors]);
 

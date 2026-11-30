@@ -156,3 +156,57 @@ test('moving a building updates both groups in one request',async()=>{
  assert.equal(groups.find(row=>row.id===from.id).buildings.length,0);
  assert.deepEqual(groups.find(row=>row.id===to.id).buildings.map(b=>b.id),[building.id]);
 });
+
+test('dashboard summarizes older readings and does not expose another account’s data',async()=>{
+ const building_id=String(building.id);
+ const sensor=(await action('Sensor','create',{data:{sensor_code:'TREND',metric:'temperature',building_id,source:'real'}})).body;
+ const now=Date.now(), stamp=hours=>new Date(now-hours*3600000).toISOString();
+ const reading={sensor_id:sensor.id,building_id,metric:'temperature',source:'real'};
+ for(const [hours,value,quality] of [[13,19,'ok'],[2,21,'ok'],[1,99,'fehlend'],[18,10,'ok']]){
+   const response=await action('Measurement','create',{data:{...reading,value,quality,measured_at:stamp(hours)}});
+   assert.equal(response.status,200,JSON.stringify(response.body));
+ }
+ const summary=await action('Measurement','dashboard',{building_ids:[building_id]});
+ assert.equal(summary.status,200,JSON.stringify(summary.body));
+ assert.equal(Date.parse(summary.body.end)-Date.parse(summary.body.start),14*3600000);
+ assert.ok(summary.body.trend.some(row=>row.temperature===19));
+ assert.ok(!summary.body.trend.some(row=>row.temperature===99||row.temperature===10));
+ assert.equal(summary.body.latest[sensor.id].value,21);
+ const denied=await action('Measurement','dashboard',{building_ids:[building_id]},bob.token);
+ assert.deepEqual(denied.body.trend,[]);
+ assert.deepEqual(denied.body.latest,{});
+});
+
+test('stock role templates upgrade without overwriting an owner definition',async()=>{
+ const {initTeamPermissions,ensureBuildingRoles}=require('../src/team-permissions');
+ const presets=await ensureBuildingRoles(db,building.id);
+ const employee=presets.find(role=>role.role_key==='employee');
+ const maintenance=presets.find(role=>role.role_key==='maintenance');
+ const management=presets.find(role=>role.role_key==='management');
+ assert.equal(employee.permissions.maintenance,'read');
+ assert.equal(employee.permissions.schedule,'edit');
+ assert.equal(maintenance.permissions.maintenance,'edit');
+ assert.equal(maintenance.permissions.settings,'none');
+ assert.equal(management.can_manage_members,true);
+ const {MODULES}=require('../src/team-permissions');
+ const legacy=JSON.stringify(Object.fromEntries(MODULES.map(name=>[name,'edit'])));
+ await db.query('UPDATE app_building_roles SET permissions=$2 WHERE id=$1',[employee.id,legacy]);
+ await db.query("INSERT INTO app_owner_role_definitions(owner_id,role_key,name,permissions,can_manage_members) SELECT user_id,'management','Meine Leitung',$2,true FROM app_buildings WHERE id=$1 ON CONFLICT(owner_id,role_key) DO UPDATE SET name=excluded.name,permissions=excluded.permissions",[building.id,legacy]);
+ await initTeamPermissions(db);
+ const updated=await ensureBuildingRoles(db,building.id);
+ assert.equal(updated.find(role=>role.id===employee.id).permissions.maintenance,'read');
+ assert.equal(updated.find(role=>role.id===management.id).name,'Meine Leitung');
+ assert.equal(updated.find(role=>role.id===management.id).permissions.settings,'edit');
+});
+
+test('a room can move between floors and the unassigned section',async()=>{
+ const building_id=String(building.id);
+ const room=(await action('Room','create',{data:{name:'Beweglicher Raum',room_code:'DND',building_id,source:'real'}})).body;
+ const moved=await action('Room','update',{id:room.id,data:{floor_id:floor.id}});
+ assert.equal(moved.status,200,JSON.stringify(moved.body));
+ assert.equal(moved.body.floor_id,floor.id);
+ const unassigned=await action('Room','update',{id:room.id,data:{floor_id:null}});
+ assert.equal(unassigned.status,200);
+ assert.equal(unassigned.body.floor_id,null);
+ assert.equal((await action('Room','update',{id:room.id,data:{floor_id:floor.id}},bob.token)).status,404);
+});

@@ -2,12 +2,19 @@ const MODULES = [
   'overview', 'buildings', 'structure', 'sensors', 'energy', 'analysis', 'assistant',
   'issues', 'documents', 'settings', 'bim', 'schedule', 'coordination', 'maintenance',
 ];
-const FULL = Object.fromEntries(MODULES.map(name => [name, 'edit']));
-const READ_ONLY = Object.fromEntries(MODULES.map(name => [name, name==='maintenance'?'none':['schedule', 'coordination'].includes(name) ? 'edit' : 'read']));
+const LEGACY_FULL = Object.fromEntries(MODULES.map(name => [name, 'edit']));
+const LEGACY_MAINTENANCE = Object.fromEntries(MODULES.map(name => [name, name==='maintenance'?'none':['schedule', 'coordination'].includes(name) ? 'edit' : 'read']));
+function permissions({edit,read}) {
+  return Object.fromEntries(MODULES.map(name=>[name,edit.includes(name)?'edit':read.includes(name)?'read':'none']));
+}
 const DEFAULT_ROLES = [
-  { key: 'management', name: 'Management', sort: 0, canManageMembers: true, permissions: FULL },
-  { key: 'employee', name: 'Employee', sort: 1, canManageMembers: false, permissions: FULL },
-  { key: 'maintenance', name: 'Maintenance', sort: 2, canManageMembers: false, permissions: READ_ONLY },
+  { key:'management', name:'Management', sort:0, canManageMembers:true,
+    permissions:permissions({edit:MODULES.filter(name=>name!=='overview'),read:['overview']}) },
+  { key:'employee', name:'Employee', sort:1, canManageMembers:false,
+    permissions:permissions({edit:MODULES.filter(name=>!['overview','maintenance'].includes(name)),read:['overview','maintenance']}) },
+  { key:'maintenance', name:'Maintenance', sort:2, canManageMembers:false,
+    permissions:permissions({edit:['sensors','issues','schedule','coordination','maintenance','documents'],
+      read:['overview','buildings','structure','energy','bim']}) },
 ];
 const isOwner = access => access?.is_owner === true;
 const can = (access, module, action = 'read') => isOwner(access)
@@ -34,6 +41,17 @@ async function initTeamPermissions(db) {
     PRIMARY KEY(owner_id,role_key))`);
   await db.query('ALTER TABLE app_building_members ADD COLUMN IF NOT EXISTS role_id INTEGER REFERENCES app_building_roles(id) ON DELETE SET NULL');
   await db.query('CREATE INDEX IF NOT EXISTS app_building_roles_order_idx ON app_building_roles(building_id,sort_order,id)');
+  // Upgrade stock presets only. Owner-wide definitions are explicitly managed.
+  for (const role of DEFAULT_ROLES) {
+    const previous = role.key==='maintenance'?LEGACY_MAINTENANCE:LEGACY_FULL;
+    const beforeMaintenance={...previous}; delete beforeMaintenance.maintenance;
+    await db.query(`UPDATE app_building_roles r SET permissions=$5::jsonb
+      FROM app_buildings b WHERE b.id=r.building_id AND r.is_system
+      AND r.role_key=$1 AND r.name=$2 AND r.can_manage_members=$3
+      AND (r.permissions=$4::jsonb OR r.permissions=$6::jsonb)
+      AND NOT EXISTS(SELECT 1 FROM app_owner_role_definitions d WHERE d.owner_id=b.user_id AND d.role_key=r.role_key)`,
+      [role.key,role.name,role.canManageMembers,JSON.stringify(previous),JSON.stringify(role.permissions),JSON.stringify(beforeMaintenance)]);
+  }
 }
 
 async function ensureBuildingRoles(db, buildingID) {

@@ -58,7 +58,7 @@ test('team navigation and building selection respect the selected buildings and 
  const navigation=await request(maintenance,`/teams/${team.id}/building-navigation`);
  assert.equal(navigation.status,200,JSON.stringify(navigation.body));
  assert.deepEqual(navigation.body.map(row=>row.id),[second]);
- assert.equal(navigation.body[0].permissions.maintenance,'none');
+ assert.equal(navigation.body[0].permissions.maintenance,'edit');
 
  async function scopedFloors(user, selection){
   const response=await fetch(url+'/twin/Floor/list',{method:'POST',headers:{
@@ -83,7 +83,7 @@ test('a saved room link and its photo report keep the same room ID through a ren
  assert.equal((await request(peer,link(second))).status,404);
  assert.equal((await request(owner,link(first))).status,404);
  assert.equal((await request(owner,`/buildings/${first}/issues`,'POST',body)).status,404);
- assert.equal((await request(maintenance,reports,'POST',body)).status,403);
+ assert.equal((await request(peer,reports,'POST',body)).status,404);
  const read=await request(maintenance,link(second));
  assert.equal(read.status,200);
  assert.equal(read.body.building.id,second);
@@ -130,13 +130,13 @@ test('roles and building scopes limit reads and writes independently per buildin
  assert.equal((await request(employee,`/twin/Floor/update`,'POST',{id:floorSecond.id,data:{name:'EG'}})).status,403);
  assert.equal((await request(employee,`/twin/Floor/update`,'POST',{id:floorFirst.id,data:{name:'OG'}})).status,200);
  assert.equal((await request(maintenance,`/twin/Floor/update`,'POST',{id:floorSecond.id,data:{name:'EG'}})).status,403);
- assert.equal((await request(maintenance,`/twin/Sensor/create`,'POST',{data:{building_id:String(second),sensor_code:'S-1',metric:'temperature'}})).status,403);
- assert.equal((await request(maintenance,`/buildings/${second}/maintenance`,'POST',{title:'Neue Wartung',interval_months:12})).status,403);
+ assert.equal((await request(maintenance,`/twin/Sensor/create`,'POST',{data:{building_id:String(second),sensor_code:'S-1',metric:'temperature'}})).status,200);
+ assert.equal((await request(maintenance,`/buildings/${second}/maintenance`,'POST',{title:'Neue Wartung',interval_months:12})).status,201);
  assert.equal((await request(maintenance,`/buildings/${second}/plan-conversion/jobs`,'POST',{document_ids:[1]})).status,403);
  const plan=await request(owner,`/buildings/${second}/maintenance`,'POST',{title:'Wartungsplan',interval_months:12});
  assert.equal(plan.status,201);
- assert.equal((await request(maintenance,`/buildings/${second}/maintenance`)).status,403);
- assert.equal((await request(maintenance,`/maintenance/${plan.body.id}/done`,'POST',{revision:0})).status,403);
+ assert.equal((await request(maintenance,`/buildings/${second}/maintenance`)).status,200);
+ assert.equal((await request(maintenance,`/maintenance/${plan.body.id}/done`,'POST',{revision:plan.body.revision})).status,200);
 });
 
 test('management can manage lower-ranked members while only the owner edits and orders roles',async()=>{

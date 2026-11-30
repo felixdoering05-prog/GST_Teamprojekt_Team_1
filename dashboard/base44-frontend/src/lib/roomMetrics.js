@@ -5,7 +5,12 @@ import { formatTime } from '@/lib/dates';
 export function readingsForRoom(room, sensors, latest, thresholds) {
   const out = {};
   METRIC_KEYS.forEach((key) => {
-    const sensor = sensors.find((s) => s.room_id === room.id && s.metric === key) || null;
+    const candidates = sensors.filter(s => s.room_id === room.id && s.metric === key);
+    const sensor = candidates.reduce((selected, candidate) => {
+      const current = Date.parse(latest[selected?.id]?.measured_at) || -Infinity;
+      const incoming = Date.parse(latest[candidate.id]?.measured_at) || -Infinity;
+      return !selected || incoming > current ? candidate : selected;
+    }, null);
     const measurement = sensor ? latest[sensor.id] || null : null;
     const value = measurement ? measurement.value : null;
     const evaluation =
@@ -16,7 +21,7 @@ export function readingsForRoom(room, sensors, latest, thresholds) {
 }
 
 export function statusFromReadings(readings) {
-  return worstLevel(Object.values(readings).map((r) => r.level));
+  return worstLevel(Object.values(readings).map(r => r.level).filter(level => level !== 'unknown'));
 }
 
 export function statusForRoom(room, sensors, latest, thresholds) {

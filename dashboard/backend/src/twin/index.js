@@ -205,7 +205,7 @@ function twinRouter(db,requireAccount) {
  router.post('/twin/:entity/:action',express.json({limit:'2mb'}),wrap(async(req,res)=>{
   const entity=req.params.entity, action=req.params.action;
   if(!Object.hasOwn(schemas,entity))fail('Unbekannter Datentyp.',404);
-  if(!['list','filter','count','create','update','delete','bulkCreate','bulkUpdate','deleteMany'].includes(action))fail('Unbekannte Aktion.',404);
+  if(!(entity==='Measurement'&&action==='dashboard')&&!['list','filter','count','create','update','delete','bulkCreate','bulkUpdate','deleteMany'].includes(action))fail('Unbekannte Aktion.',404);
   const body=req.body||{};const read=['list','filter','count'].includes(action);
   const module={Building:'buildings',Floor:'structure',Room:'structure',Sensor:'sensors',Measurement:'sensors',EnergyReading:'energy',Alert:'issues',ThresholdConfig:'sensors'}[entity];
   async function scopedStorage(connection,operation){
@@ -218,6 +218,40 @@ function twinRouter(db,requireAccount) {
     if(access){ownerIds.add(Number(row.user_id));if(can(access,module,operation)){buildingIDs.push(String(row.id));ownerByBuilding[String(row.id)]=Number(row.user_id);}}
    }
    return {buildingIDs,ownerIds:[...ownerIds],ownerByBuilding};
+  }
+  if(entity==='Measurement' && action==='dashboard'){
+   if(!Array.isArray(body.building_ids)||body.building_ids.length>1000||body.building_ids.some(id=>!/^\d+$/.test(String(id))))fail('Ungültige Gebäudeauswahl.');
+   const scope=await scopedStorage(db,'read');
+   const requested=new Set(body.building_ids.map(String));
+   const ids=scope.buildingIDs.filter(id=>requested.has(id));
+   const end=new Date();
+   const start=new Date(end.getTime()-14*3600000);
+   const recent=new Date(end.getTime()-24*3600000);
+   const result=await db.query(`WITH measurements AS (
+    SELECT r.id,r.data,(r.data->>'measured_at')::timestamptz AS measured,
+      r.data->>'metric' AS metric,(r.data->>'value')::double precision AS value,
+      r.data->>'sensor_id' AS sensor
+    FROM app_twin_records r JOIN app_buildings b ON b.id::text=r.data->>'building_id' AND b.user_id=r.user_id
+    WHERE r.entity='Measurement' AND b.id=ANY($1::integer[])
+      AND COALESCE(r.data->>'quality','ok')='ok'
+   ), latest AS (
+    SELECT DISTINCT ON(sensor) sensor,data,measured FROM measurements
+    WHERE measured BETWEEN $2 AND $4 AND sensor IS NOT NULL ORDER BY sensor,measured DESC,id DESC
+   ), trend AS (
+    SELECT date_trunc('hour',measured AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS t,
+      avg(value) FILTER(WHERE metric='temperature') AS temperature,avg(value) FILTER(WHERE metric='co2') AS co2
+    FROM measurements WHERE measured BETWEEN $3 AND $4 GROUP BY 1
+   ), counts AS (
+    SELECT count(*) FILTER(WHERE data->>'source'='real')::integer AS real,
+      count(*) FILTER(WHERE data->>'source' IS DISTINCT FROM 'real')::integer AS demo,max(measured) AS last
+    FROM measurements WHERE measured BETWEEN $3 AND $4
+   )
+   SELECT (SELECT COALESCE(json_object_agg(sensor,data),'{}') FROM latest) AS latest,
+     (SELECT COALESCE(json_agg(trend ORDER BY t),'[]') FROM trend) AS trend,counts.* FROM counts`,
+   [ids,recent,start,end]);
+   const {latest,trend,real,demo,last}=result.rows[0];
+   res.set('Cache-Control','private, no-store').json({latest,trend,counts:{real,demo},last,start,end});
+   return;
   }
   async function authorizeData(connection,data,operation){
    const buildingID=entity==='Building'?data?.id:data?.building_id;
