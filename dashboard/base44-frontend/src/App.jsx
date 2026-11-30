@@ -14,6 +14,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import Register from './pages/Register';
 
 
+import DashboardBoundary from '@/components/dashboard/DashboardBoundary';
 import Dashboard from './pages/Dashboard';
 import Rooms from './pages/Rooms';
 import Sensors from './pages/Sensors';
@@ -58,7 +59,7 @@ const AuthenticatedApp = () => {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<DashboardBoundary label="Kommandozentrale"><Dashboard /></DashboardBoundary>} />
           <Route path="/gebaeude" element={<Rooms />} />
           <Route path="/dokumente" element={<Documents />} />
           <Route path="/betrieb/technische-anlagen" element={<Operations mode="assets" />} />

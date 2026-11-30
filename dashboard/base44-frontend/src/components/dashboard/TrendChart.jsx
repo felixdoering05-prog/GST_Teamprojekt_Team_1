@@ -1,19 +1,12 @@
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { dashboardTrend } from '@/lib/dashboardTrend';
 import SourceBadge from '@/components/SourceBadge';
 
 export default function TrendChart({
   data = [], start, end, hours = 14, demoShare = 0, description = 'Stundenmittel der ausgewählten Gebäude',
 }) {
-  const from=Date.parse(start), to=Date.parse(end);
-  const timeLabel=value=>new Date(value).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-  const hour=3600000;
-  const buckets=new Map(data.map(row=>[Date.parse(row.t),row]));
-  const plotted=[];
-  if(Number.isFinite(from) && Number.isFinite(to)){
-    for(let time=Math.floor(from/hour)*hour;time<=to;time+=hour){
-      plotted.push({...buckets.get(time),time:Math.max(time,from)});
-    }
-  }
+  const timeLabel=value=>new Date(Number(value)).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  const plotted=dashboardTrend(data,start,end);
   const hasValues=plotted.some(row=>row.temperature!=null||row.co2!=null);
   return (
     <div className="surface overflow-hidden">
@@ -39,7 +32,7 @@ export default function TrendChart({
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#d0cec4" vertical={false} />
-              <XAxis dataKey="time" type="number" domain={[from,to]} tickFormatter={timeLabel} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+              <XAxis dataKey="time" type="category" tickFormatter={timeLabel} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
               <YAxis yAxisId="temp" domain={[15, 30]} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} width={44} />
               <YAxis yAxisId="co2" orientation="right" domain={[300, 1700]} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} width={52} />
               <Tooltip
@@ -48,8 +41,8 @@ export default function TrendChart({
                 formatter={(value, name) => [name === 'Temperatur' ? `${value} °C` : `${value} ppm`, name]}
               />
               <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
-              <Area yAxisId="temp" type="monotone" dataKey="temperature" name="Temperatur" stroke="#63764f" strokeWidth={2} fill="url(#tempFill)" dot={{r:2}} />
-              <Line yAxisId="co2" type="monotone" dataKey="co2" name="CO₂" stroke="#aa7d5d" strokeWidth={2} dot={{r:2}} />
+              <Area connectNulls={false} yAxisId="temp" type="monotone" dataKey="temperature" name="Temperatur" stroke="#63764f" strokeWidth={2} fill="url(#tempFill)" dot={{r:2}} />
+              <Line connectNulls={false} yAxisId="co2" type="monotone" dataKey="co2" name="CO₂" stroke="#aa7d5d" strokeWidth={2} dot={{r:2}} />
             </ComposedChart>
           </ResponsiveContainer>
         )}

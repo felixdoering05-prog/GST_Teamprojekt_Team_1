@@ -1,3 +1,4 @@
+import DashboardBoundary from './DashboardBoundary';
 import { useState } from 'react';
 import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd';
 import { GripVertical, Plus, Settings2, X } from 'lucide-react';
@@ -24,12 +25,23 @@ const standard = [
   widget('warnings', 'small'), widget('rooms', 'wide'),
 ];
 
+function WidgetContent({ renderWidget, item }) {
+  return renderWidget(item);
+}
+
 export default function WidgetBoard({ renderWidget, buildings }) {
   const { value, loading, busy, error, save } = useAppearance();
   const [draft, setDraft] = useState(undefined);
   const [notice, setNotice] = useState('');
   const editing = draft !== undefined;
-  const layout = (editing ? draft : value.dashboard_layout) ?? standard;
+  const saved = editing ? draft : value.dashboard_layout;
+  const seen = new Set();
+  const valid = Array.isArray(saved) ? saved.filter(item => {
+    if (!item || !Object.hasOwn(widgetTitles,item.id) || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  }) : null;
+  const layout = valid && (!saved.length || valid.length) ? valid : standard;
 
   function move(from, to) {
     if (to < 0 || to >= layout.length || from === to) return;
@@ -80,7 +92,7 @@ export default function WidgetBoard({ renderWidget, buildings }) {
           <Button size="icon" variant="ghost" aria-label={`${widgetTitles[item.id]} entfernen`} disabled={busy}
             onClick={() => setDraft(layout.filter(widgetItem => widgetItem.id !== item.id))}><X /></Button>
         </div>}
-        {renderWidget(item)}
+        <DashboardBoundary key={item.id} label={widgetTitles[item.id]}><WidgetContent renderWidget={renderWidget} item={item}/></DashboardBoundary>
       </li>}
     </Draggable>)}
   </>;

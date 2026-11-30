@@ -35,7 +35,7 @@ export function IssueWidget({ id, filter = 'all' }) {
   const title = widgetTitles[id];
   const rows = query.data?.issues || [];
   const filtered = filter === 'all' ? rows : rows.filter(issue => filter === 'done' ? issue.status === 'done' : issue.status !== 'done');
-  const recent = id === 'activity' ? [...rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 5) : filtered.slice(0, 5);
+  const recent = id === 'activity' ? [...rows].sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? ''))).slice(0, 5) : filtered.slice(0, 5);
   const categories = id === 'priority' ? { ...issuePriority, unset: 'Nicht festgelegt' } : issueStatus;
   return <Widget title={title} link="/meldungen">
     {query.isError ? <p role="alert" className="text-sm text-destructive">{query.error.message}</p>
