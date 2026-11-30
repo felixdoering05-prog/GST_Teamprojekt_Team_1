@@ -66,6 +66,8 @@ struct BuildingRoomsView: View {
     @State private var problem: String?
     @State private var search = ""
     @State private var selected: StructureRoom?
+    /// Nur einmal öffnen: Beim Zurückgehen läuft `.task` erneut und würde die Karte sonst wieder öffnen.
+    @State private var openedInitial = false
 
     private func rooms(on floor: String?) -> [StructureRoom] {
         (structure?.rooms ?? []).filter { $0.floor_id == floor }
@@ -95,7 +97,7 @@ struct BuildingRoomsView: View {
         .refreshable { await load() }
         .task {
             await load()
-            if let initialRoom, selected == nil { selected = structure?.rooms.first { $0.id == initialRoom } ?? StructureRoom(id: initialRoom, name: nil, room_code: nil, floor_id: nil) }
+            if let initialRoom, !openedInitial { openedInitial = true; selected = structure?.rooms.first { $0.id == initialRoom } ?? StructureRoom(id: initialRoom, name: nil, room_code: nil, floor_id: nil) }
         }
         .navigationDestination(item: $selected) { room in
             RoomCardView(building: building, roomID: room.id, account: account, open: open)
