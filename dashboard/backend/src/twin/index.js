@@ -234,9 +234,10 @@ function twinRouter(db,requireAccount) {
    let start=new Date(end.getTime()-(hours??720)*3600000);
    if(hours===null){
     // Max: ab dem ersten Messwert, aber höchstens fünf Jahre (Tagesmittel).
-    const first=(await db.query(`SELECT min((r.data->>'measured_at')::timestamptz) AS first FROM app_twin_records r
+    const first=(await db.query(`SELECT least((SELECT min((r.data->>'measured_at')::timestamptz) FROM app_twin_records r
      JOIN app_buildings b ON b.id::text=r.data->>'building_id' AND b.user_id=r.user_id
-     WHERE r.entity='Measurement' AND b.id=ANY($1::integer[]) AND COALESCE(r.data->>'quality','ok')='ok'`,[ids])).rows[0]?.first;
+     WHERE r.entity='Measurement' AND b.id=ANY($1::integer[]) AND COALESCE(r.data->>'quality','ok')='ok'),
+     (SELECT min(v.measured_at) FROM app_vilisto_samples v WHERE v.twin_id IS NULL AND v.building_id=ANY($1::integer[]))) AS first`,[ids])).rows[0]?.first;
     const limit=end.getTime()-5*365*86400000;
     if(first)start=new Date(Math.max(Math.floor(new Date(first).getTime()/86400000)*86400000,limit));
    }
@@ -248,6 +249,12 @@ function twinRouter(db,requireAccount) {
     FROM app_twin_records r JOIN app_buildings b ON b.id::text=r.data->>'building_id' AND b.user_id=r.user_id
     WHERE r.entity='Measurement' AND b.id=ANY($1::integer[])
       AND COALESCE(r.data->>'quality','ok')='ok'
+    UNION ALL
+    -- Vilisto-Thermostate: Die Anzeige hält nur die neuesten Werte (max. 6.000), das Archiv alle.
+    -- Nur Archivwerte ohne Anzeigedatensatz, damit nichts doppelt zählt; nur für Verlauf und Zählung.
+    SELECT 'vilisto-'||v.building_id||'-'||v.customer_id||'-'||v.thermostat_id||'-'||extract(epoch FROM v.measured_at),
+      jsonb_build_object('source','real'),v.measured_at,'temperature',v.value,NULL
+    FROM app_vilisto_samples v WHERE v.twin_id IS NULL AND v.building_id=ANY($1::integer[]) AND v.measured_at BETWEEN $3 AND $4
    ), latest AS (
     SELECT DISTINCT ON(sensor) sensor,data,measured FROM measurements
     WHERE measured BETWEEN $2 AND $4 AND sensor IS NOT NULL ORDER BY sensor,measured DESC,id DESC

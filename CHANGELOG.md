@@ -9,6 +9,10 @@
 - Nach einer Pause im Hintergrund fordert die App zum neuen Ausrichten auf. Bei gekürzten Plänen erscheint ein Hinweis.
 - App-Icon, Startbildschirm und Willkommensseite zeigen das neue nala-Logo.
 
+## 1. Dezember 2026 – D21: Raumklima-Verlauf über mehr als einen Tag
+
+- Alle Vilisto-Thermostatwerte von D21 liegen im Vilisto-Archiv, in die Anzeige kommen aber nur die neuesten 6.000; bei 171 Thermostaten reicht das für etwa einen Tag. Der Raumklima-Verlauf (7 Tage, 30 Tage, Max) liest ältere Werte jetzt aus dem Archiv, ohne Werte doppelt zu zählen. Die Messwert-Zählung im Betrachtungszeitraum schließt sie ein. Das Archiv beginnt am 29.11.2026.
+
 ## 1. Dezember 2026 – Raumkarte zeigt Status trotz fehlender Messgröße
 
 - Raumkarten unter „Deine Räume“ zeigten „Keine Daten“, sobald eine der drei Messgrößen fehlte, etwa bei einem ESP32 ohne CO₂-Sensor, obwohl Temperatur und Luftfeuchte vorlagen. Der Status bewertet jetzt nur vorhandene Werte, wie die Kennzahl „Räume im Sollbereich“. „Keine Daten“ erscheint nur noch, wenn gar kein Wert vorliegt.
@@ -251,13 +255,11 @@
 
 [Anleitung](docs/plan-zu-ifc.md)
 
-
 ## 05.11.2026 – Automatische IFC-Platzierung (iPhone 1.0.98)
 
 - Ein gemeinsamer Schritt „Automatisch platzieren & Karte laden“, Zahlenfelder unter Details.
 - IFC MapConversion mit expliziter EPSG-Referenz (UTM / Web Mercator), Modellmittelpunkt, Einheiten und Nordrichtung werden ausgewertet. Alternativ IFC-Site-GPS mit TrueNorth oder passender vorhandener OSM-Grundriss.
 - Unklare Angaben bleiben manuell korrigierbar; 180°-Mehrdeutigkeit wird angezeigt. Kein Anschluss an ein amtliches Geoportal, keine vermessungstechnische Freigabe.
-
 
 [← Projektübersicht](README.md)
 
