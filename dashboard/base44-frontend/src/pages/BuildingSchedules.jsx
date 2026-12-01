@@ -4,11 +4,12 @@ import DueTasks from '@/components/DueTasks';
 import EntryFiles, { uploadFile } from '@/components/EntryFiles';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CalendarDays, ClipboardList, List, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
 import { request } from '@/api/base44Client';
 import PageHeader from '@/components/PageHeader';
+import EmptyState from '@/components/EmptyState';
 import WorkspaceNavigation from '@/components/WorkspaceNavigation';
 import StatCard from '@/components/StatCard';
 import { useWorkspaceView } from '@/hooks/useWorkspaceView';
@@ -68,6 +69,9 @@ export default function BuildingSchedules({ tasksOnly = false }){
   const [formOpen,setFormOpen]=useState(false);
   const scope = useBuildingScope();
   const buildings = scope.readable('schedule');
+  const hasBuildings = buildings.length > 0;
+  const teamHasCalendar = !hasBuildings && scope.readable('schedule', { team: true }).length > 0;
+  const needsBuilding = scope.team?.is_owner && scope.team.buildings.length === 0;
   const scheduleQueries = useQueries({ queries: buildings.map(building => ({
     queryKey: scheduleKey(building.id),
     queryFn: () => request('/buildings/' + building.id + '/schedules'),
@@ -147,8 +151,18 @@ export default function BuildingSchedules({ tasksOnly = false }){
     <PageHeader workspace={!tasksOnly} title={tasksOnly?'Aufgaben':'Kalender'} description={tasksOnly?'Fällige Aufgaben, nach Priorität geordnet.':scope.label}>
       {editableBuildings.length > 0&&!formOpen&&!editing&&<Button onClick={()=>{setBuildingId('');setFormOpen(true);}}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true"/>{tasksOnly?'Aufgabe erstellen':'Eintrag anlegen'}</Button>}
     </PageHeader>
-    {!tasksOnly && <WorkspaceNavigation label="Kalenderansichten" items={VIEWS} value={view} onChange={chooseView} />}
-    {!tasksOnly && <section className="surface space-y-3 p-4">
+    {!tasksOnly && !hasBuildings && (
+      <EmptyState icon={CalendarDays} compact
+        title={needsBuilding ? 'Noch keine Gebäude angelegt' : 'Kein Kalenderzugriff'}
+        description={needsBuilding ? 'Lege ein Gebäude an, um Termine und Aufgaben zu planen.'
+          : teamHasCalendar ? 'In der aktuellen Gebäudeauswahl ist kein Kalender freigegeben.'
+          : 'In diesem Team ist für dich kein Gebäudekalender freigegeben.'}>
+        {teamHasCalendar && <Button onClick={() => scope.choose('all')}>Freigegebene Kalender anzeigen</Button>}
+        {needsBuilding && <Button asChild><Link to="/gebaeude?start=1">Gebäude anlegen</Link></Button>}
+      </EmptyState>
+    )}
+    {!tasksOnly && hasBuildings && <WorkspaceNavigation label="Kalenderansichten" items={VIEWS} value={view} onChange={chooseView} />}
+    {!tasksOnly && hasBuildings && <section className="surface space-y-3 p-4">
       <div className="grid max-w-3xl items-end gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
         <label className="grid gap-1 text-xs font-medium">Kalender durchsuchen<Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Titel, Gebäude, Raum oder Details"/></label>
         {view === 'agenda' && <SelectField label="Eintragsart" aria-label="Eintragsart" value={agendaKind}
@@ -160,7 +174,7 @@ export default function BuildingSchedules({ tasksOnly = false }){
       </button></li>)}</ul></div>}
     </section>}
     {error&&<p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error.message}</p>}
-    {buildings.length > 0 && <>
+    {hasBuildings && <>
       {(formOpen||editing)&&<form onSubmit={submit} className="surface grid gap-4 p-5 md:grid-cols-2">
         <div className="flex items-center gap-3 md:col-span-2"><CalendarClock className="h-5 w-5 text-primary"/><div><h2 className="font-heading font-semibold">{editing?'Eintrag bearbeiten':tasksOnly?'Aufgabe erstellen':'Kalendereintrag planen'}</h2>{selected && <p className="text-xs text-muted-foreground">Der Eintrag ist für Mitglieder mit Kalender-Zugriff in {selected.name} sichtbar.</p>}</div></div>
         {editableBuildings.length > 1 && !editing && <label className="grid gap-1 text-xs font-medium">
