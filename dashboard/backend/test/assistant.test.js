@@ -119,6 +119,20 @@ test('room chat sends verified room context and stores the turn under its buildi
  assert.equal((await request(owner,path()+'/history')).body.at(-1).room_id,room.id);
  assert.deepEqual((await request(owner,secondPath+'/history')).body,[]);
 });
+test('follow-up context stays in the same room and uses latest server evidence',async()=>{
+ await db.query("UPDATE app_ai_requests SET created_at=now()-interval '2 hours'");
+ const rooms=(await db.query("SELECT id FROM app_twin_records WHERE user_id=$1 AND entity='Room' AND data->>'building_id'=$2",[owner.id,String(building.id)])).rows;
+ const room=rooms[0];
+ const info=await request(owner,path()+'?room_id='+room.id);
+ const result=await request(owner,path(),{question:'Und was bedeutet das?',chat:true,room_id:room.id,context_hash:info.body.context_hash},randomUUID());
+ assert.equal(result.status,200);
+ const payload=JSON.parse(calls.at(-1).options.body);
+ assert.ok(payload.contents.some(turn=>turn.parts.some(part=>part.text==='Wie warm ist es hier?')));
+ assert.ok(JSON.parse(payload.contents.at(-1).parts[0].text).server_time_utc);
+ const general=await question(owner,{chat:true});assert.equal(general.status,200);
+ const plain=JSON.parse(calls.at(-1).options.body);
+ assert.equal(plain.contents.some(turn=>turn.parts.some(part=>part.text==='Wie warm ist es hier?')),false);
+});
 test('persistent account quota blocks new calls without affecting other users',async()=>{
  await db.query("UPDATE app_ai_requests SET created_at=now()-interval '2 hours'");
  const count=Number((await db.query('SELECT COUNT(*) AS count FROM app_ai_requests WHERE user_id=$1',[owner.id])).rows[0].count);
