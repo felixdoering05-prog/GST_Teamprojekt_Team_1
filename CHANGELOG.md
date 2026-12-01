@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – Schriftart wählbar
+
+- Unter **Einstellungen → Darstellung** gibt es neben der Schriftgröße das Auswahlfeld **Schriftart**: Standard (Inter), Atkinson Hyperlegible (besonders gut lesbar), Lexend oder Source Serif 4 (mit Serifen). Die Wahl gilt für Fließtext und Überschriften, Messwerte in Monospace bleiben gleich. Sie wird wie Designmodus und Schriftgröße im Konto gespeichert (neue Spalte `font_family`, nur `ADD COLUMN IF NOT EXISTS`).
+- Die drei Schriften stehen unter der SIL Open Font License und kommen über `@fontsource` mit der Website. Es geht keine Anfrage an fremde Server, und geladen wird nur die gewählte Schrift.
+
 ## 1. Dezember 2026 – Raumkacheln im Dark Mode lesbar
 
 - Die Messwert-Kacheln unter „Deine Räume“ blieben im Dark Mode hellgrau, die helle Schrift war darauf kaum lesbar. Die Kacheln sind jetzt dunkel; der Kontrast liegt bei 11:1 für Werte und 6,4:1 für Beschriftungen. Dieselbe Korrektur gilt für Tabellenköpfe, Zeilen-Hover und Kennzahlenleisten mit `bg-slate-50/60` oder `/70`. Der helle Modus ist unverändert.

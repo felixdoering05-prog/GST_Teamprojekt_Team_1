@@ -2,9 +2,10 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { request } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { rememberLanguage, storedLanguage } from '@/lib/i18n';
+import { applyFont } from '@/lib/fonts';
 
 const AppearanceContext = createContext(null);
-const defaults = { theme: 'system', font_scale: 100, dashboard_layout: null, language: null, ruview_enabled: false, revision: 0 };
+const defaults = { theme: 'system', font_scale: 100, font_family: 'standard', dashboard_layout: null, language: null, ruview_enabled: false, revision: 0 };
 const storageKey = id => `titan-fs:appearance:${id}`;
 const route = '/profile/ui?view=appearance';
 const patchPreferences = (fields, revision) => request(route, { method: 'PATCH', body: { ...fields, revision } });
@@ -77,6 +78,8 @@ function AccountAppearance({ id, children }) {
     document.documentElement.dataset.theme = resolvedTheme;
     document.documentElement.style.fontSize = `${value.font_scale}%`;
   }, [resolvedTheme, value.font_scale]);
+
+  useEffect(() => { applyFont(value.font_family); }, [value.font_family]);
 
   async function save(fields) {
     if (!id || loading || busy) return false;

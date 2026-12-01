@@ -1,8 +1,8 @@
 const express = require('express');
 const { widgetCatalog } = require('./widget-catalog');
 
-const columns = 'presentation_mode, theme, font_scale, dashboard_layout, language, ruview_enabled, revision';
-const defaults = { presentation_mode: false, theme: 'system', font_scale: 100, dashboard_layout: null, language: null, ruview_enabled: false, revision: 0 };
+const columns = 'presentation_mode, theme, font_scale, font_family, dashboard_layout, language, ruview_enabled, revision';
+const defaults = { presentation_mode: false, theme: 'system', font_scale: 100, font_family: 'standard', dashboard_layout: null, language: null, ruview_enabled: false, revision: 0 };
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 const responseFor = (req, value) => req.query.view === 'appearance' ? value
   : { presentation_mode: value.presentation_mode, revision: value.revision };
@@ -16,7 +16,8 @@ async function initUIPreferences(db) {
     ADD COLUMN IF NOT EXISTS font_scale INTEGER NOT NULL DEFAULT 100 CHECK (font_scale IN (90,100,115,130)),
     ADD COLUMN IF NOT EXISTS dashboard_layout JSONB,
     ADD COLUMN IF NOT EXISTS language TEXT CHECK (language IN ('de','en')),
-    ADD COLUMN IF NOT EXISTS ruview_enabled BOOLEAN NOT NULL DEFAULT false`);
+    ADD COLUMN IF NOT EXISTS ruview_enabled BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS font_family TEXT NOT NULL DEFAULT 'standard' CHECK (font_family IN ('standard','atkinson','lexend','serif'))`);
 }
 
 function validLayout(layout) {
@@ -39,6 +40,7 @@ const validators = {
   presentation_mode: value => typeof value === 'boolean',
   theme: value => ['light', 'dark', 'system'].includes(value),
   font_scale: value => [90, 100, 115, 130].includes(value),
+  font_family: value => ['standard', 'atkinson', 'lexend', 'serif'].includes(value),
   dashboard_layout: validLayout,
   language: value => ['de', 'en'].includes(value),
   // Experimentelle WLAN-Präsenz (RuView); standardmäßig aus.
@@ -72,12 +74,12 @@ function uiPreferencesRouter(db, requireAccount) {
         return res.status(409).json({ error: 'Einstellung inzwischen geändert. Bitte neu laden.' });
       }
       const value = { ...current, ...fields };
-      const { rows } = await client.query(`INSERT INTO app_ui_preferences(user_id,presentation_mode,theme,font_scale,dashboard_layout,language,ruview_enabled)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id) DO UPDATE
+      const { rows } = await client.query(`INSERT INTO app_ui_preferences(user_id,presentation_mode,theme,font_scale,dashboard_layout,language,ruview_enabled,font_family)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(user_id) DO UPDATE
         SET presentation_mode=EXCLUDED.presentation_mode, theme=EXCLUDED.theme,
-          font_scale=EXCLUDED.font_scale, dashboard_layout=EXCLUDED.dashboard_layout, language=EXCLUDED.language, ruview_enabled=EXCLUDED.ruview_enabled,
+          font_scale=EXCLUDED.font_scale, dashboard_layout=EXCLUDED.dashboard_layout, language=EXCLUDED.language, ruview_enabled=EXCLUDED.ruview_enabled, font_family=EXCLUDED.font_family,
           revision=app_ui_preferences.revision+1 RETURNING ${columns}`,
-      [req.account.id, value.presentation_mode, value.theme, value.font_scale, JSON.stringify(value.dashboard_layout), value.language, value.ruview_enabled]);
+      [req.account.id, value.presentation_mode, value.theme, value.font_scale, JSON.stringify(value.dashboard_layout), value.language, value.ruview_enabled, value.font_family]);
       await client.query('COMMIT');
       res.json(responseFor(req, rows[0]));
     } catch (error) {
