@@ -1,6 +1,6 @@
 # Änderungsverlauf
 
-## 1. Dezember 2026 – iPhone: „Wo bin ich?“ mit echten Messwerten, neues nala-Logo
+## 1. Dezember 2026 – iPhone 1.0.157: „Wo bin ich?“ mit echten Messwerten, neues nala-Logo
 
 - „Wo bin ich?“ und die AR-Ansicht zeigen nur noch **echte Messwerte** mit Messzeit. Simulation und Testwerte sind entfernt. Räume ohne Werte zeigen „Kein Messwert“, veraltete Werte sind gekennzeichnet (Grenzen wie in „Raumklima live“).
 - Doppelte, deckungsgleiche Räume zählen als ein Raum, mit den Werten, Lampen und Geräten beider Räume. Lampen und Geräte werden nur beim passenden IFC-Modell angezeigt. Geänderte Raumnamen werden übernommen, die Raumnummer bleibt sichtbar.
