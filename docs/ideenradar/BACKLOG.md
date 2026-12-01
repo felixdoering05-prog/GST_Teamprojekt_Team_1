@@ -48,3 +48,19 @@ RADAR-003: [25.11.2026 · Ergänzender Null-/Nullwertvergleich in der Energie-Z�
 RADAR-003: [26.11.2026 17:03 · Präsenzsensorik und Datenschutz](berichte/2026-11-26-1703.md) ergänzt den Fehlwerttest um veraltete Präsenzdaten; kein neuer Eintrag.
 
 RADAR-003: [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11-27-0906.md) ergänzt den bestehenden Fehlwerttest; Recharts-Majorwechsel nur beobachten, kein neuer Eintrag.
+
+[27.11.2026 16:57 · BIM und Planimport: keine neue Empfehlung](berichte/2026-11-27-1657.md) – RADAR-001 und RADAR-011 unverändert weiterführen.
+
+[28.11.2026 08:58 · APNs und Betrieb: keine neue Empfehlung](berichte/2026-11-28-0858.md) – bestehende Voraussetzungen und Wiederherstellungsprobe abgeglichen.
+
+[28.11.2026 17:02 · Wetter und Gebäude-KI: keine neue Empfehlung](berichte/2026-11-28-1702.md) – RADAR-003 und bewusst ausgelösten Wetterabruf abgeglichen; kein neuer Eintrag.
+
+[29.11.2026 09:08 · Matter und SwiftUI: keine neue Empfehlung](berichte/2026-11-29-0908.md) – Controller-Voraussetzungen geprüft, RADAR-012 unverändert.
+
+[29.11.2026 16:55 · BCF und BIMCraft: keine neue Empfehlung](berichte/2026-11-29-1655.md) – RADAR-005 und RADAR-011 weiterführen.
+
+[30.11.2026 09:04 · SwiftUI und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-11-30-0904.md) – vorhandene Bewegungsreduktion und Wiederholungsprüfung weiterführen.
+
+[30.11.2026 23:24 · IFC und Serverbetrieb: keine neue Empfehlung](berichte/2026-11-30-2324.md) – verspäteter Abendlauf, bestehende Prüfungen unverändert.
+
+[01.12.2026 09:11 · SwiftUI und Sensorzustände: keine neue Empfehlung](berichte/2026-12-01-0911.md) – RADAR-012 und RADAR-003 unverändert weiterführen.

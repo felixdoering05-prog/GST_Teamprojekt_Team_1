@@ -39,6 +39,22 @@ Nur Recherche und Dokumentation. Keine App-/Serveränderungen, keine Paketinstal
 
 ## Berichtsindex – neueste zuerst
 
+- [01.12.2026 09:11 · SwiftUI und Sensorzustände: keine neue Empfehlung](berichte/2026-12-01-0911.md)
+
+- [30.11.2026 23:24 · IFC und Serverbetrieb: keine neue Empfehlung](berichte/2026-11-30-2324.md)
+
+- [30.11.2026 09:04 · SwiftUI und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-11-30-0904.md)
+
+- [29.11.2026 16:55 · BCF und BIMCraft: keine neue Empfehlung](berichte/2026-11-29-1655.md)
+
+- [29.11.2026 09:08 · Matter und SwiftUI: keine neue Empfehlung](berichte/2026-11-29-0908.md)
+
+- [28.11.2026 17:02 · Wetter und Gebäude-KI: keine neue Empfehlung](berichte/2026-11-28-1702.md)
+
+- [28.11.2026 08:58 · APNs und Betrieb: keine neue Empfehlung](berichte/2026-11-28-0858.md)
+
+- [27.11.2026 16:57 · BIM und Planimport: keine neue Empfehlung](berichte/2026-11-27-1657.md)
+
 - [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11-27-0906.md)
 
 - [26.11.2026 17:03 · Präsenzsensorik und Datenschutz](berichte/2026-11-26-1703.md)
