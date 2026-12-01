@@ -27,16 +27,21 @@ const EMPTY = {
  * Gebäude, Geschosse, Räume, Sensoren, Grenzwerte, Meldungen und
  * die Messwerte der letzten 24 Stunden.
  */
-export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, buildingIDs, dashboard = false } = {}) {
+export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, buildingIDs, dashboard = false, trendRange } = {}) {
   const key = JSON.stringify([requestedBuildingID, buildingIDs, dashboard]);
   const [state, setState] = useState({ ...EMPTY, key });
   const sequence = useRef(0);
   const busy = useRef(false);
+  // Der Verlaufszeitraum gehört nicht zum Schlüssel: Ein Wechsel lädt still nach, ohne das Dashboard zu leeren.
+  const range = useRef(trendRange);
+  range.current = trendRange;
+  const [trendLoading, setTrendLoading] = useState(false);
 
-  // silent: Hintergrundabgleich ohne Ladeanzeige; bei einem Fehler bleiben die angezeigten Werte stehen.
+  // silent: ohne Ladeanzeige; bei einem Fehler bleiben die angezeigten Werte stehen.
+  // background: regelmäßiger Abgleich, entfällt während einer laufenden Abfrage.
   const load = useCallback(async (options) => {
     const silent = options?.silent === true;
-    if (silent && busy.current) return;
+    if (options?.background && busy.current) return;
     const current = ++sequence.current;
     busy.current = true;
     if (!silent) setState(s => ({ ...(s.key === key ? s : EMPTY), key, loading: true, error: null }));
@@ -65,7 +70,7 @@ export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, bu
         filter('Alert', { status: { $ne: 'erledigt' } }, { sort: '-triggered_at', limit: 200 }),
       ]);
 
-      const summary = dashboard ? await read('Measurement', 'dashboard', {building_ids:[...ids]}) : null;
+      const summary = dashboard ? await read('Measurement', 'dashboard', {building_ids:[...ids], ...(range.current ? { range: range.current } : {})}) : null;
       const series = [];
       let cursor;
       let pages = 0;
@@ -125,7 +130,7 @@ export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, bu
     } catch (error) {
       if (current === sequence.current && !silent) setState(s => ({ ...s, loading: false, error: error.message || 'Daten konnten nicht geladen werden.' }));
     } finally {
-      if (current === sequence.current) busy.current = false;
+      if (current === sequence.current) { busy.current = false; setTrendLoading(false); }
     }
   }, [requestedBuildingID, buildingIDs, dashboard, key]);
 
@@ -136,11 +141,19 @@ export default function useD21Data(requestedBuildingID = '', { refreshMs = 0, bu
 
   useEffect(() => {
     if (!refreshMs) return undefined;
-    const refresh = () => { if (!document.hidden) load({ silent: true }); };
+    const refresh = () => { if (!document.hidden) load({ silent: true, background: true }); };
     const timer = setInterval(refresh, refreshMs);
     document.addEventListener('visibilitychange', refresh);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [load, refreshMs]);
 
-  return { ...(state.key === key ? state : EMPTY), reload: load };
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (!dashboard) return;
+    setTrendLoading(true);
+    load({ silent: true });
+  }, [trendRange]);
+
+  return { ...(state.key === key ? state : EMPTY), reload: load, trendLoading };
 }

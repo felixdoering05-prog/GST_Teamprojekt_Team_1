@@ -1,5 +1,11 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – Raumklima-Verlauf mit wählbarem Zeitraum
+
+- Der Verlauf in der Kommandozentrale (Reiter **Raumklima**) zeigt statt fester 14 Stunden einen wählbaren Zeitraum: **12 Std**, **24 Std** (Vorgabe), **7 Tage**, **30 Tage** oder **Max** (ab dem ersten Messwert, höchstens fünf Jahre). Die Auswahl merkt sich der Browser.
+- Längere Zeiträume werden gröber gemittelt: Stundenmittel bis 24 Stunden, Mittel je 2 Stunden bei 7 Tagen, je 6 Stunden bei 30 Tagen, Tagesmittel bei Max. Lücken ohne Messwerte bleiben sichtbar. Ab 7 Tagen zeigt die Achse das Datum, der Tooltip Datum und Uhrzeit.
+- `POST /api/v1/twin/Measurement/dashboard` nimmt dafür das optionale Feld `range` an (`12h`, `24h`, `7d`, `30d`, `max`) und liefert `range` und `step_hours` mit. Ohne Feld bleibt es bei 14 Stunden; andere Werte werden mit 400 abgelehnt. Die Zahl der Messwerte „im Betrachtungszeitraum“ folgt dem gewählten Zeitraum.
+
 ## 1. Dezember 2026 – Schriftart wählbar
 
 - Unter **Einstellungen → Darstellung** gibt es neben der Schriftgröße das Auswahlfeld **Schriftart**: Standard (Inter), Atkinson Hyperlegible (besonders gut lesbar), Lexend oder Source Serif 4 (mit Serifen). Die Wahl gilt für Fließtext und Überschriften, Messwerte in Monospace bleiben gleich. Sie wird wie Designmodus und Schriftgröße im Konto gespeichert (neue Spalte `font_family`, nur `ADD COLUMN IF NOT EXISTS`).
