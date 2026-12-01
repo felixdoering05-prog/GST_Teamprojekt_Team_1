@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – Heat Map: Raumwerte ohne Kasten
+
+- Im Grundriss der Heat Map stehen Raumnummer und Temperatur jetzt frei im Raum, ohne weißen oder schwarzen Kasten. Die Schriftfarbe richtet sich nach der Heat-Farbe darunter: dunkel auf hellen Tönen (etwa 20–26 °C), weiß auf dunklem Blau und Rot. Das gilt in hellem und dunklem Modus. Räume ohne Messwert zeigen die Nummer in der normalen Textfarbe. Der ausgewählte Raum ist unterstrichen statt umrandet.
+
 ## 1. Dezember 2026 – Raumklima-Verlauf mit wählbarem Zeitraum
 
 - Der Verlauf in der Kommandozentrale (Reiter **Raumklima**) zeigt statt fester 14 Stunden einen wählbaren Zeitraum: **12 Std**, **24 Std** (Vorgabe), **7 Tage**, **30 Tage** oder **Max** (ab dem ersten Messwert, höchstens fünf Jahre). Die Auswahl merkt sich der Browser.
