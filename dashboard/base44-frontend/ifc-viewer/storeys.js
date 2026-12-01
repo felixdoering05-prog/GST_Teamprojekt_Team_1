@@ -8,8 +8,9 @@ export function readStoreys(api, modelID) {
   const storeys = collect(IFCBUILDINGSTOREY).map(line => ({
     id: line.expressID,
     name: line.Name?.value || line.LongName?.value || `Geschoss ${line.expressID}`,
-    elevation: Number(line.Elevation?.value) || 0,
-  })).sort((a, b) => a.elevation - b.elevation || a.id - b.id);
+    longName: line.LongName?.value,
+    elevation: line.Elevation?.value == null ? null : Number(line.Elevation.value),
+  })).sort((a, b) => (a.elevation ?? 0) - (b.elevation ?? 0) || a.id - b.id);
   const assignments = new Map(storeys.map(floor => [floor.id, floor.id]));
   const relations = [
     ...collect(IFCRELCONTAINEDINSPATIALSTRUCTURE).map(line => [line.RelatingStructure?.value, line.RelatedElements || []]),

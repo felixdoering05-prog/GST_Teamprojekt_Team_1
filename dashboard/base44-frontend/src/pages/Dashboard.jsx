@@ -1,7 +1,7 @@
 import DueTasks from '@/components/DueTasks';
 import { useState } from 'react';
 import { Activity, ArrowUpRight, BellRing, Building2, Database, Droplets, Gauge, Layers, LayoutDashboard, Radio, RefreshCw, Thermometer, Wind } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import StatCard from '@/components/StatCard';
 import PageHeader from '@/components/PageHeader';
 import WorkspaceNavigation from '@/components/WorkspaceNavigation';
@@ -33,6 +33,8 @@ const VIEWS = [
 export default function Dashboard() {
   const scope = useBuildingScope();
   const [view, chooseView] = useWorkspaceView(VIEWS);
+  const [params] = useSearchParams();
+  const filterRooms = view === 'raumklima' && params.get('raumstatus') === 'ok';
   const data = useD21Data('', { buildingIDs: scope.readable('overview').map(row => row.id).join(','), refreshMs: 60000, dashboard: true });
   const projectBuildings = useWidgetBuildings();
   const [seeding, setSeeding] = useState(false);
@@ -63,6 +65,8 @@ export default function Dashboard() {
   const criticalRooms = roomEntries.filter((r) => r.status === 'critical').length;
   const openAlerts = alerts.filter((a) => a.status === 'offen');
   const activeSensors = sensors.filter((s) => s.status === 'aktiv').length;
+  const buildingParam = scope.building ? '&building=' + scope.building.id : '';
+  const visibleRooms = filterRooms ? roomEntries.filter(entry => entry.status === 'ok') : roomEntries;
   const counts = {demo:Number(summary?.counts?.demo)||0,real:Number(summary?.counts?.real)||0};
   const sampleCount = counts.demo + counts.real;
   const demoShare = sampleCount ? counts.demo / sampleCount : 0;
@@ -143,9 +147,12 @@ export default function Dashboard() {
           hint={measuredRooms ? `${criticalRooms} kritisch · ${rooms.length-measuredRooms} ohne Messwert` : 'Keine auswertbaren Raummesswerte'}
           icon={Gauge}
           tone={criticalRooms ? 'crit' : measuredRooms && okRooms===measuredRooms ? 'ok' : 'default'}
+          onClick={measuredRooms ? () => chooseView('raumklima', { raumstatus: 'ok' }) : undefined}
         />
-        <StatCard label="Offene Meldungen" value={`${openAlerts.length}`} hint="regelbasiert erkannt" icon={BellRing} tone={openAlerts.length ? 'warn' : 'ok'} />
-        <StatCard label="Sensoren aktiv" value={`${activeSensors} / ${sensors.length}`} hint="Zugeordnete Sensoren im Gebäude" icon={Radio} tone="primary" />
+        <StatCard label="Offene Meldungen" value={openAlerts.length} hint="regelbasiert erkannt" icon={BellRing} tone={openAlerts.length ? 'warn' : 'ok'}
+          to={scope.readable('issues').length ? '/meldungen?ansicht=sensorwarnungen' + buildingParam : undefined} />
+        <StatCard label="Sensoren aktiv" value={`${activeSensors} / ${sensors.length}`} hint="Zugeordnete Sensoren im Gebäude" icon={Radio} tone="primary"
+          to={scope.readable('sensors').length ? '/sensorik?reiter=sensoren&sensorstatus=aktiv' + buildingParam : undefined} />
       </section>
       <p className="dashboard-source-note">Messwerte im Betrachtungszeitraum: {counts.demo.toLocaleString('de-DE')} Demo · {counts.real.toLocaleString('de-DE')} echt{summary?.last ? ` · Stand ${formatDateTime(summary.last)}` : ''} · <Link to="/heat-map" className="underline underline-offset-2">Frankfurter Wetterdaten & Heat map</Link></p></div>),
     trend: () => <TrendChart data={summary?.trend} start={summary?.start} end={summary?.end} demoShare={demoShare} />,
@@ -153,15 +160,19 @@ export default function Dashboard() {
     rooms: () => rooms.length ? (<section>
         <div className="dashboard-section-heading">
           <div>
-            <h2>Deine Räume</h2>
+            <h2>{filterRooms ? 'Räume im Sollbereich' : 'Deine Räume'}</h2>
             <p>
               Letzter Messwert je Raum, bewertet nach den hinterlegten Grenzwerten
             </p>
           </div>
-          {hasReadings && (counts.demo && counts.real ? <span className="text-xs text-muted-foreground">Echt und Demo</span> : <SourceBadge source={readingSource} />)}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasReadings && (counts.demo && counts.real ? <span className="text-xs text-muted-foreground">Echt und Demo</span> : <SourceBadge source={readingSource} />)}
+            {filterRooms && <Button variant="outline" size="sm" onClick={() => chooseView('raumklima', { raumstatus: null })}>Alle Räume anzeigen</Button>}
+          </div>
         </div>
+        {!visibleRooms.length && <p className="surface p-5 text-sm text-muted-foreground">Aktuell liegt kein Raum mit Messwerten im Sollbereich.</p>}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {roomEntries.map((entry) => (
+          {visibleRooms.map((entry) => (
             <RoomStatusCard key={entry.room.id} room={entry.room} floorLabel={floorLabel(entry.room)} readings={entry.readings} />
           ))}
         </div></section>) : (<EmptyState

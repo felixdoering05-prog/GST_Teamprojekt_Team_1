@@ -152,12 +152,16 @@ function projectOutline(mesh, edges) {
   outline.dispose();
 }
 
-export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes) {
+export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes, { projection = false } = {}) {
   const edges = new Map();
   const details = new Map();
   const bounds = new Box3();
   const height = floor.base + Math.min(1.2, (floor.cut - floor.base) * .8) + .0007;
   for (const mesh of meshes) {
+    if (projection) {
+      if (mesh.userData.storey === floor.id) projectOutline(mesh, details);
+      continue;
+    }
     const type = elementTypes.get(mesh.userData.expressID);
     const box = boundsByMesh.get(mesh);
     if (type === 'plan-details') {

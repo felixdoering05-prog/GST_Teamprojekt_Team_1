@@ -69,44 +69,48 @@ const NAV_GROUPS = [
 const ADMIN_NAV = { path: '/verwaltung', label: 'Serververwaltung', icon: ShieldCheck, hint: 'Serverkapazität, API-Nutzung und Konten' };
 const ALL_NAV = [...NAV_GROUPS.flatMap((group) => group.items), ADMIN_NAV];
 
-function NavItems({ onNavigate, isAdmin, permissions, hiddenPaths }) {
+function NavItems({ onNavigate, isAdmin, permissions }) {
   return (
     <nav aria-label="Hauptnavigation" className="space-y-4 px-3">
       {NAV_GROUPS.map((group) => {
-        const items=group.items.filter(item=>!hiddenPaths.has(item.path)).filter(item=>item.module==='teamRights'?permissions?.teamRights===true:!item.module||permissions[item.module]!=='none');
-        return items.length>0&&(
-        <div key={group.label}>
-          <p className="shell-nav-heading">{group.label}</p>
-          <div className="flex flex-col gap-0.5">
-      {[...items, ...(group.label === 'Team & Einstellungen' && isAdmin ? [ADMIN_NAV] : [])].map((item) => {
-        const Icon = item.icon;
+        const items = group.items.filter(item => {
+          if (item.module === 'teamRights') return permissions.teamRights;
+          return !item.module || permissions[item.module] === 'read';
+        });
+        if (group.label === 'Team & Einstellungen' && isAdmin) items.push(ADMIN_NAV);
+        if (!items.length) return null;
+
         return (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.end}
-            onClick={onNavigate}
-            title={item.hint}
-            className={({ isActive }) =>
-              cn(
-                'shell-nav-link group relative flex min-h-10 items-center gap-3 px-3 py-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                isActive && 'shell-nav-link-active',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : 'shell-nav-icon')} />
-                <span className="truncate">{item.label}</span>
-                {isActive && <span className="shell-active-dot ml-auto" aria-hidden="true" />}
-              </>
-            )}
-          </NavLink>
+          <div key={group.label}>
+            <p className="shell-nav-heading">{group.label}</p>
+            <div className="flex flex-col gap-0.5">
+              {items.map(({ path, label, icon: Icon, hint, end }) => (
+                <NavLink
+                  key={path}
+                  to={path}
+                  end={end}
+                  onClick={onNavigate}
+                  title={hint}
+                  className={({ isActive }) =>
+                    cn(
+                      'shell-nav-link group relative flex min-h-10 items-center gap-3 px-3 py-2 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      isActive && 'shell-nav-link-active',
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : 'shell-nav-icon')} />
+                      <span className="truncate">{label}</span>
+                      {isActive && <span className="shell-active-dot ml-auto" aria-hidden="true" />}
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
         );
       })}
-          </div>
-        </div>
-      );})}
     </nav>
   );
 }
@@ -142,7 +146,7 @@ function SidebarBody({ onNavigate, scope, activeTeam, teams, teamID, onTeam }) {
       </div>}
       <div className="shell-divider mx-5 mb-2 h-px" />
       <div className="sidebar-scroll flex-1 overflow-y-auto pb-5 pt-5">
-        <NavItems isAdmin={isAdmin} onNavigate={onNavigate} permissions={scope.permissions} hiddenPaths={scope.hiddenPaths} />
+        <NavItems isAdmin={isAdmin} onNavigate={onNavigate} permissions={scope.permissions} />
       </div>
 
       <div className="shell-account border-t px-4 py-3" title="Datenquelle: Projektserver · eigene Daten">
@@ -309,23 +313,8 @@ export default function AppLayout() {
     const buildings = team ? activeTeam?.buildings ?? [] : resolved.buildings;
     return buildings.filter(building => can(building.id, module));
   }
-  function showContent(module, ...categories) {
-    return readable(module).some(building => {
-      const access = accessByBuilding.get(String(building.id));
-      return access.is_owner || access.permissions[module] === 'edit'
-        || categories.some(category => access.content?.[category]);
-    });
-  }
   const permissions = Object.fromEntries(ALL_NAV.filter(item => item.module).map(item =>
     [item.module, readable(item.module).length ? 'read' : 'none']));
-  const hiddenPaths = new Set([
-    ['/sensorik', showContent('sensors', 'sensors')],
-    ['/energie', showContent('energy', 'energy')],
-    ['/betrieb/technische-anlagen', showContent('maintenance', 'assets')],
-    ['/betrieb/wartungen', showContent('maintenance', 'maintenance')],
-    ['/meldungen', showContent('issues', 'issues', 'alerts') || readable('schedule').length > 0],
-    ['/kalender', showContent('schedule', 'schedule')],
-  ].filter(([, visible]) => !visible).map(([path]) => path));
   if (readable('schedule').length) permissions.issues = 'read';
   permissions.teamRights = !!(activeTeam?.is_owner || activeTeam?.can_manage_groups);
   // The building overview remains the entry point for creating the first building.
@@ -346,7 +335,7 @@ export default function AppLayout() {
     navigate({ pathname: location.pathname, search: nextParams.toString() }, { replace, preventScrollReset: true });
   }
   const scope = {
-    ...resolved, team: activeTeam, groups, readable, can, permissions, hiddenPaths, choose,
+    ...resolved, team: activeTeam, groups, readable, can, permissions, choose,
     chooseBuilding: (id, options) => choose('building:' + id, options),
   };
   const forbidden = current.module === 'teamRights' ? !permissions.teamRights

@@ -1,19 +1,25 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Check, Download, FileText, ImagePlus, LoaderCircle, Pencil, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import { Check, CheckCircle2, ClipboardList, Download, FileText, ImagePlus, LoaderCircle, Pencil, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { request, uploadFile } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import StatCard from '@/components/StatCard';
 import { SelectField, TextField } from '@/components/Field';
 import { formatDateShort } from '@/lib/dates';
 import { documentKey, isImage, isModel, uploadProblem } from './buildingFilesModel';
 
 const documentCategories = { allgemein: 'Allgemein', tga: 'TGA', elektro: 'Elektro', bim: 'BIM', brandschutz: 'Brandschutz', wartung: 'Wartung', bilder: 'Bilder und Scans', plaene: 'Pläne', abrechnung: 'Abrechnungen' };
 const reviewStatuses = { draft: 'Entwurf', in_review: 'In Prüfung', approved: 'Freigegeben' };
+const registerFilters = [
+  { value: '', label: 'Alle Dokumente', icon: FileText },
+  { value: 'in_review', label: reviewStatuses.in_review, icon: ClipboardList },
+  { value: 'approved', label: reviewStatuses.approved, icon: CheckCircle2 },
+];
 const options = values => Object.entries(values).map(([value, label]) => ({ value, label }));
 const categoryOf = file => file.category || (isModel(file) ? 'bim' : isImage(file) ? 'bilder' : ['application/acad', 'application/dxf'].includes(file.mime_type) ? 'plaene' : 'allgemein');
 
@@ -152,8 +158,19 @@ export default function BuildingFiles({ building, onFilesAvailable, onDocumentsC
       <Button size="icon" variant="ghost" aria-label={`${file.name} löschen`} disabled={locked} onClick={() => setRemove(file)}><Trash2 className="h-4 w-4" /></Button></>}
     </div>;
   }
+  function filterRegister(nextStatus) {
+    setStatus(nextStatus);
+    setCategory('');
+    setSearch('');
+  }
+
   return <section className={compact ? 'space-y-4' : 'surface space-y-5 p-5'}>
     {!compact && <div><h2 className="font-heading text-lg font-semibold">{registry ? workspaceView === 'upload' ? 'Unterlagen hochladen' : 'Dokumentenregister' : mode === 'photos' ? 'Deine Bildergalerie' : mode === 'plans' ? 'Pläne und Modelle' : 'Bilder und Unterlagen'}</h2><p className="mt-1 text-sm text-muted-foreground">{registry ? building.name + (showRegistry && query.isSuccess ? ' · ' + files.length + ' Dokumente' : '') : mode === 'photos' ? 'Fotos und Scans deines Gebäudes an einem Ort.' : 'Unterlagen hochladen, ansehen und gemeinsam verwenden.'}</p></div>}
+    {workspaceView === 'register' && query.isSuccess && files.length > 0 && <div className="workspace-metrics" role="group" aria-label="Dokumente nach Freigabestand">
+      {registerFilters.map(({ value, label, icon }) => <StatCard key={value} label={label}
+        icon={icon} value={value ? files.filter(file => file.review_status === value).length : files.length}
+        onClick={() => filterRegister(value)} pressed={!search.trim() && !category && status === value} />)}
+    </div>}
     {showRegistry && <div className="grid gap-3 sm:grid-cols-3">
       <TextField label="Dokument suchen" aria-label="Dokument suchen" value={search} onChange={event => setSearch(event.target.value)} placeholder="Dateiname, Kategorie oder Version" />
       <SelectField label="Kategorie" aria-label="Dokumentkategorie filtern" value={category} onChange={event => setCategory(event.target.value)} options={[{ value: '', label: 'Alle Kategorien' }, ...options(documentCategories)]} />

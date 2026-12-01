@@ -12,9 +12,19 @@ function applyViewerAppearance(root, theme, scale) {
 }
 
 export default function IFCModelFrame({ document, heatmap, onHeatStatus, presentation, roomHeat, onRoomHeatMessage, issueFocus, focusVersion, onIssueLocation, readOnly = false, modelPath,
-  objectFocus, objectPickMode, onObjectEvent }) {
+  objectFocus, objectPickMode, onObjectEvent, planMode = false }) {
   const { resolvedTheme, value } = useAppearance();
   const frame = useRef(null);
+  useEffect(() => {
+    if (presentation !== 'bim' || readOnly) return;
+    const send = () => frame.current?.contentWindow?.postMessage({ type: 'd21-bim-plan-mode', active: planMode }, window.location.origin);
+    function receive(event) {
+      if (event.origin === window.location.origin && event.source === frame.current?.contentWindow && event.data?.type === 'd21-bim-plan-ready') send();
+    }
+    window.addEventListener('message', receive);
+    send();
+    return () => window.removeEventListener('message', receive);
+  }, [planMode, presentation, readOnly]);
   useEffect(() => {
     if (!readOnly) return;
     const sendFocus = () => frame.current?.contentWindow?.postMessage({ type: 'd21-issue-focus', focus: issueFocus }, window.location.origin);
@@ -184,14 +194,16 @@ export default function IFCModelFrame({ document, heatmap, onHeatStatus, present
     setAttempt(current => current + 1);
   }
   const message = viewerError || error;
-  const hideFrame = viewerError || (error && (!document.campus || roomHeatMode || readOnly));
-  const modelFrame = <iframe onLoad={onFrameLoad} ref={frame} key={`${document.id}-${attempt}-${Boolean(mapOnly)}`} src={source} title={roomHeatMode ? `3D-Geschossschnitt · ${document.name}` : heatmap ? 'Heat map: D21 und h_da-Campus' : mapOnly ? 'h_da-Campuskarte' : `3D-Modell: ${document.name}`} className={`block ${roomHeatMode ? 'h-[360px] sm:h-[460px]' : presentation === 'dashboard' ? 'h-[450px]' : readOnly ? 'h-[23rem] xl:h-[28rem]' : presentation === 'bim' ? 'h-[clamp(420px,62dvh,750px)] sm:h-[clamp(490px,66dvh,860px)]' : heatmap ? 'h-[560px] min-h-[420px] max-sm:h-[470px]' : 'h-[calc(100dvh-240px)] min-h-[480px]'} w-full border-0 ${hideFrame ? 'hidden' : ''}`} />;
+  const hideFrame = viewerError || (error && (!document.campus || roomHeatMode || readOnly || planMode));
+  const frameTitle = planMode ? `2D-Grundriss · ${document.name}` : roomHeatMode ? `3D-Geschossschnitt · ${document.name}`
+    : heatmap ? 'Heat map: D21 und h_da-Campus' : mapOnly ? 'h_da-Campuskarte' : `3D-Modell: ${document.name}`;
+  const modelFrame = <iframe onLoad={onFrameLoad} ref={frame} key={`${document.id}-${attempt}-${Boolean(mapOnly)}`} src={source} title={frameTitle} className={`block ${roomHeatMode ? 'h-[360px] sm:h-[460px]' : presentation === 'dashboard' ? 'h-[450px]' : readOnly ? 'h-[23rem] xl:h-[28rem]' : presentation === 'bim' ? 'h-[clamp(420px,62dvh,750px)] sm:h-[clamp(490px,66dvh,860px)]' : heatmap ? 'h-[560px] min-h-[420px] max-sm:h-[470px]' : 'h-[calc(100dvh-240px)] min-h-[480px]'} w-full border-0 ${hideFrame ? 'hidden' : ''}`} />;
   return <div>
-    {canEditTerrain && <ModelTerrainPanel documentID={document.id} site={site} onTerrain={openTerrain} />}
-    {sensorModel && presentation === 'bim' && <SensorPlacementPanel documentID={sensorModel} onPlaced={reloadOverlay} />}
+    {!planMode && canEditTerrain && <ModelTerrainPanel documentID={document.id} site={site} onTerrain={openTerrain} />}
+    {!planMode && sensorModel && presentation === 'bim' && <SensorPlacementPanel documentID={sensorModel} onPlaced={reloadOverlay} />}
     {loading && <p role="status" className="px-4 py-3 text-xs text-muted-foreground">{document.campus ? 'Originales D21-Modell wird geschützt geladen …' : 'Modell wird aus deiner Gebäudemappe geladen …'}</p>}
     {message && <div role="alert" className="p-5 text-sm text-destructive"><p>{message}</p>{!roomHeatMode && <button className="mt-2 underline" onClick={retry}>Erneut versuchen</button>}</div>}
-    {sensorModel && document.buildingID ? <ModelSmartHome key={sensorModel} document={document} frame={frame} onChanged={reloadOverlay}>{modelFrame}</ModelSmartHome> : modelFrame}
+    {sensorModel && document.buildingID ? <ModelSmartHome key={sensorModel} document={document} frame={frame} onChanged={reloadOverlay} planMode={planMode}>{modelFrame}</ModelSmartHome> : modelFrame}
 
   </div>;
 }

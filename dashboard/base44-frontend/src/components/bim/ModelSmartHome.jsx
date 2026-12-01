@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { modelLights, roomName, METRIC_LABELS, METRIC_UNITS } from './smartHomeModel';
 
 const empty = { spaces: [], lamps: [], devices: [], imported: {}, overlay: { rooms: [], room_names: [] } };
-export default function ModelSmartHome({ document: model, frame, onChanged, children }) {
+export default function ModelSmartHome({ document: model, frame, onChanged, children, planMode }) {
   const [open, setOpen] = useState(false), [selected, setSelected] = useState('');
   const [data, setData] = useState(empty), [errors, setErrors] = useState([]);
   const [groupBusy, setGroupBusy] = useState(false);
@@ -99,10 +99,10 @@ export default function ModelSmartHome({ document: model, frame, onChanged, chil
     } finally { if (alive.current) setGroupBusy(false); }
   }
   return <div>
-    <div className="flex items-center justify-between gap-3 border-b px-4 py-2"><p className="text-xs text-muted-foreground">Raum im Modell anklicken oder aus der Liste wählen.</p><Button size="sm" variant={open ? 'secondary' : 'outline'} onClick={() => setOpen(!open)} aria-expanded={open}><SlidersHorizontal className="mr-2 h-4 w-4" />Räume & Geräte</Button></div>
-    <div className={`grid min-w-0 ${open ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
+    {!planMode && <div className="flex items-center justify-between gap-3 border-b px-4 py-2"><p className="text-xs text-muted-foreground">Raum im Modell anklicken oder aus der Liste wählen.</p><Button size="sm" variant={open ? 'secondary' : 'outline'} onClick={() => setOpen(!open)} aria-expanded={open}><SlidersHorizontal className="mr-2 h-4 w-4" />Räume & Geräte</Button></div>}
+    <div className={`grid min-w-0 ${open && !planMode ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : ''}`}>
       <div className="min-w-0">{children}</div>
-      {open && <aside aria-label="Raumsteuerung" className="max-h-[750px] space-y-4 overflow-y-auto border-t bg-background/90 p-4 lg:border-l lg:border-t-0">
+      {open && !planMode && <aside aria-label="Raumsteuerung" className="max-h-[750px] space-y-4 overflow-y-auto border-t bg-background/90 p-4 lg:border-l lg:border-t-0">
         <div className="flex items-center justify-between"><h3 className="font-semibold">Smart Home</h3><div className="flex gap-1"><Button size="icon" variant="ghost" onClick={load} disabled={loading || !!busy || groupBusy} aria-label="Gerätestatus aktualisieren"><RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /></Button><Button size="icon" variant="ghost" onClick={() => setOpen(false)} aria-label="Raumsteuerung schließen"><X className="h-4 w-4" /></Button></div></div>
         <label className="block space-y-1 text-sm"><span>Raum auswählen</span><select aria-label="Raum auswählen" className="min-h-11 w-full rounded-lg border bg-background p-2" value={selected} disabled={!!busy || groupBusy} onChange={e => choose(e.target.value)}><option value="">Raum wählen …</option>{data.spaces.map(s => <option key={s.id} value={s.id}>{data.overlay.room_names.find(n => n.space_id === s.id)?.room || s.name}</option>)}</select></label>
         {loading && !data.spaces.length && <p role="status" className="text-sm text-muted-foreground">Räume und Geräte werden geladen …</p>}

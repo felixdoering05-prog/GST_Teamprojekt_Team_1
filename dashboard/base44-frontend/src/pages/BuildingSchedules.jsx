@@ -4,6 +4,7 @@ import DueTasks from '@/components/DueTasks';
 import EntryFiles, { uploadFile } from '@/components/EntryFiles';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, CalendarDays, ClipboardList, List, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
 import { request } from '@/api/base44Client';
@@ -13,6 +14,7 @@ import StatCard from '@/components/StatCard';
 import { useWorkspaceView } from '@/hooks/useWorkspaceView';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/Field';
 
 const scheduleKey=id=>['building-schedules',String(id)];
 function localInput(value){
@@ -30,10 +32,28 @@ const VIEWS = [
   { value: 'monat', label: 'Monat', icon: CalendarDays },
   { value: 'agenda', label: 'Agenda', icon: List },
 ];
+const ENTRY_KINDS = [
+  { value: 'appointment', label: 'Termine', icon: CalendarDays },
+  { value: 'task', label: 'Aufgaben', icon: ClipboardList },
+  { value: 'maintenance', label: 'Wartungen', icon: Wrench },
+];
+const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+function calendarMonth(value) {
+  const parsed = /^([1-9]\d{3})-(0[1-9]|1[0-2])$/.exec(value ?? '');
+  if (parsed) return new Date(Number(parsed[1]), Number(parsed[2]) - 1, 1);
+  const today = new Date();
+  return new Date(today.getFullYear(), today.getMonth(), 1);
+}
 
 export default function BuildingSchedules({ tasksOnly = false }){
   const cache=useQueryClient();
   const [view, chooseView] = useWorkspaceView(VIEWS);
+  const [params] = useSearchParams();
+  const requestedMonth = params.get('monat');
+  const month = useMemo(() => calendarMonth(requestedMonth), [requestedMonth]);
+  const requestedKind = params.get('art');
+  const agendaKind = ENTRY_KINDS.some(entry => entry.value === requestedKind) ? requestedKind : '';
   const [search,setSearch]=useState('');
   const [titles,setTitles]=useState([]),[documents,setDocuments]=useState([]),[groupFiles,setGroupFiles]=useState([]);
   const [buildingId,setBuildingId]=useState('');
@@ -46,7 +66,6 @@ export default function BuildingSchedules({ tasksOnly = false }){
   const [rooms,setRooms]=useState([]), [floors,setFloors]=useState([]), [priority,setPriority]=useState('normal');
   const [files,setFiles]=useState([]), [uploadError,setUploadError]=useState('');
   const [formOpen,setFormOpen]=useState(false);
-  const [month,setMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
   const scope = useBuildingScope();
   const buildings = scope.readable('schedule');
   const scheduleQueries = useQueries({ queries: buildings.map(building => ({
@@ -93,8 +112,13 @@ export default function BuildingSchedules({ tasksOnly = false }){
   }
   function edit(item){setTitles((item.title_ids||[]).map(String));setDocuments((item.document_ids||[]).map(String));setGroupFiles(item.group_file_refs||[]);setBuildingId(String(item.building_id));setFormOpen(true);window.scrollTo({top:0,behavior:'smooth'});setEditing(item);setTitle(item.title);setDetails(item.details||'');setStartsAt(localInput(item.starts_at));setEndsAt(localInput(item.ends_at));setKind(item.kind||'appointment');setIntervalDays(item.interval_days?String(item.interval_days):'');setReminderDays(item.reminder_days===null||item.reminder_days===undefined?'':String(item.reminder_days));setRooms((item.room_ids?.length?item.room_ids:[item.room_id].filter(Boolean)).map(String));setFloors((item.floor_ids||[]).map(String));setPriority(item.priority||'normal');setFiles([]);setUploadError('');setSensorID(item.sensor_id?String(item.sensor_id):'');}
   function cancelEdit(){setTitles([]);setDocuments([]);setGroupFiles([]);setPriority('normal');setFiles([]);setUploadError('');setFormOpen(false);setEditing(null);setTitle('');setDetails('');setStartsAt(defaultStart());setEndsAt('');setKind(tasksOnly ? 'task' : 'appointment');setIntervalDays('');setReminderDays('');setRooms([]);setFloors([]);setSensorID('');}
+  const setMonth = (next) => chooseView(view, { monat: monthKey(next) });
+  const showAgenda = (art) => chooseView('agenda', { art, monat: monthKey(month) });
   const term=search.trim().toLocaleLowerCase('de');
-  const results=term ? items.filter(item=>[item.title,item.details,item.buildingName,...item.locationNames,...(item.assigned_titles||[]).map(title=>title.name)].filter(Boolean).join(' ').toLocaleLowerCase('de').includes(term)) : items;
+  const visibleItems = view === 'agenda' && agendaKind
+    ? items.filter(item => item.kind === agendaKind && !item.isReminder)
+    : items;
+  const results=term ? visibleItems.filter(item=>[item.title,item.details,item.buildingName,...item.locationNames,...(item.assigned_titles||[]).map(title=>title.name)].filter(Boolean).join(' ').toLocaleLowerCase('de').includes(term)) : visibleItems;
   const calendarItems=useMemo(()=>{
     const start=new Date(month.getFullYear(),month.getMonth(),1),end=new Date(month.getFullYear(),month.getMonth()+1,1);
     return results.flatMap(item=>{
@@ -125,7 +149,12 @@ export default function BuildingSchedules({ tasksOnly = false }){
     </PageHeader>
     {!tasksOnly && <WorkspaceNavigation label="Kalenderansichten" items={VIEWS} value={view} onChange={chooseView} />}
     {!tasksOnly && <section className="surface space-y-3 p-4">
-      <label className="grid max-w-lg gap-1 text-sm font-medium">Kalender durchsuchen<Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Titel, Gebäude, Raum oder Details"/></label>
+      <div className="grid max-w-3xl items-end gap-3 sm:grid-cols-[minmax(0,1fr)_13rem]">
+        <label className="grid gap-1 text-xs font-medium">Kalender durchsuchen<Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Titel, Gebäude, Raum oder Details"/></label>
+        {view === 'agenda' && <SelectField label="Eintragsart" aria-label="Eintragsart" value={agendaKind}
+          options={[{ value: '', label: 'Alle Einträge' }, ...ENTRY_KINDS]}
+          onChange={event => showAgenda(event.target.value)} />}
+      </div>
       {term && <div><p className="text-sm text-muted-foreground" role="status">{results.length} Treffer</p><ul className="mt-2 max-h-56 divide-y overflow-auto">{results.map(item=><li key={item.id}><button type="button" className="w-full px-2 py-2 text-left text-sm hover:bg-muted" onClick={()=>{const date=new Date(item.starts_at);setMonth(new Date(date.getFullYear(),date.getMonth(),1));}}>
         <span className="font-medium">{item.title}</span><span className="block text-xs text-muted-foreground">{item.buildingName} · {dateLabel(item.starts_at)}</span>
       </button></li>)}</ul></div>}
@@ -170,18 +199,20 @@ export default function BuildingSchedules({ tasksOnly = false }){
         <label className="grid gap-1 text-xs font-medium md:col-span-2">Details<textarea className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm" value={details} onChange={event=>setDetails(event.target.value)} maxLength={2000} placeholder="Ort, Vorbereitung oder Abstimmung …"/></label>
         <div className="flex justify-end gap-2 md:col-span-2"><Button type="button" variant="outline" onClick={cancelEdit} disabled={mutation.isPending}>Abbrechen</Button><Button type="submit" disabled={mutation.isPending||!title.trim()||!selectedId}><Plus className="h-4 w-4"/>{mutation.isPending?'Speichert …':editing?'Änderungen speichern':'Eintrag anlegen'}</Button></div>
       </form>}
-      {tasksOnly ? <DueTasks buildings={buildings}/> : <section className="surface space-y-4 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading font-semibold">{view === 'agenda' ? 'Agenda' : 'Kalender'} · {new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(month)}</h2><div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Vorheriger Monat">‹</Button><Button size="sm" variant="outline" onClick={()=>setMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1))}>Heute</Button><Button size="sm" variant="outline" onClick={()=>setMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Nächster Monat">›</Button></div></div>
+      {tasksOnly ? <DueTasks buildings={buildings}/> : <section className="surface space-y-4 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-heading font-semibold">{view === 'agenda' ? 'Agenda' : 'Kalender'} · {new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(month)}</h2><div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))} aria-label="Vorheriger Monat">‹</Button><Button size="sm" variant="outline" onClick={()=>setMonth(new Date())}>Heute</Button><Button size="sm" variant="outline" onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))} aria-label="Nächster Monat">›</Button></div></div>
         {view === 'monat' && <>
           {!pending && <div className="workspace-metrics" aria-label="Kalendereinträge nach Art">
-            <StatCard label="Termine" value={calendarItems.filter((item) => item.kind === 'appointment' && !item.isReminder).length} icon={CalendarDays} />
-            <StatCard label="Aufgaben" value={calendarItems.filter((item) => item.kind === 'task' && !item.isReminder).length} icon={ClipboardList} />
-            <StatCard label="Wartungen" value={calendarItems.filter((item) => item.kind === 'maintenance' && !item.isReminder).length} icon={Wrench} />
+            {ENTRY_KINDS.map(({ value, label, icon }) => <StatCard key={value} label={label}
+              value={calendarItems.filter(item => item.kind === value && !item.isReminder).length}
+              icon={icon} onClick={() => showAgenda(value)} />)}
           </div>}
         <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-border bg-border">{['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=><div key={day} className="bg-muted px-2 py-2 text-center text-xs font-semibold">{day}</div>)}{monthDays.map((day,index)=><div key={index} className={`min-h-24 bg-background p-1.5 ${day?'':'opacity-40'}`}>{day&&<><span className={`text-sm font-semibold ${keyDate(day)===keyDate(new Date())?'rounded-full bg-primary px-2 py-1 text-primary-foreground':'text-muted-foreground'}`}>{day.getDate()}</span><div className="mt-1 space-y-1">{calendarItems.filter(item=>onDay(item,day)).slice(0,2).map(item=><button key={item.occurrenceKey||item.id} type="button" onClick={()=>item.canEdit&&edit(item.original)} className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] ${item.kind==='maintenance'?'bg-amber-500/15 text-amber-800':'bg-primary/10 text-primary'}`} title={item.title}>{item.isReminder?'Erinnerung · ':item.kind==='maintenance'?'Wartung · ':item.kind==='task'?'Aufgabe · ':'Termin · '}{item.title}</button>)}{calendarItems.filter(item=>onDay(item,day)).length>2&&<span className="text-[10px] text-muted-foreground">+{calendarItems.filter(item=>onDay(item,day)).length-2} weitere</span>}</div></>}</div>)}</div>
         </>}
         <h3 className="pt-2 text-sm font-semibold">Einträge im Monat</h3>
         {pending&&<p role="status" className="text-sm text-muted-foreground">Zeitplan wird geladen …</p>}
-        {calendarItems.length===0&&!pending&&<p className="text-sm text-muted-foreground">Für diesen Monat gibt es keine Kalendereinträge.</p>}
+        {calendarItems.length===0&&!pending&&<p className="text-sm text-muted-foreground">
+          {view === 'agenda' && (agendaKind || term) ? 'Für diese Auswahl gibt es keine Einträge.' : 'Für diesen Monat gibt es keine Kalendereinträge.'}
+        </p>}
         <ul className="divide-y divide-border">{[...calendarItems].sort((a,b)=>a.occurrence-b.occurrence).map(item=><li key={item.occurrenceKey||item.id} className="flex flex-wrap items-start gap-3 py-3">
           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${item.kind==='maintenance'?'bg-amber-500/15 text-amber-800':'bg-primary/10 text-primary'}`}><CalendarClock className="h-4 w-4"/></span>
           <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{item.isReminder?'Erinnerung · ':item.kind==='maintenance'?'Wartung · ':item.kind==='task'?'Aufgabe · ':'Termin · '}{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{buildings.length > 1 && item.buildingName + ' · '}{dateLabel(item.occurrence)}{!item.isReminder && item.occurrenceEnd>item.occurrence ? ` – ${dateLabel(item.occurrenceEnd)}`:''}{item.interval_days?` · alle ${item.interval_days} Tage`:''}{!item.isReminder&&item.reminder_days!==null&&item.reminder_days!==undefined?` · Meldung ${item.reminder_days===0?'am selben Tag':`${item.reminder_days} Tage vorher`}`:''}</p>{(item.locationNames?.length>0||item.sensor_name)&&<p className="mt-1 text-xs text-muted-foreground">{item.locationNames?.join(', ')}{item.locationNames?.length>0&&item.sensor_name?' · ':''}{item.sensor_name&&`Sensor: ${item.sensor_name}`}</p>}<p className="text-xs text-muted-foreground">Priorität · {{low:'Niedrig',normal:'Mittel',high:'Hoch'}[item.priority||'normal']}</p><ScheduleLabels titles={item.assigned_titles}/><ScheduleDocuments item={item}/><EntryFiles path={`/buildings/${item.building_id}/schedules/${item.id}/files`} editable={item.canEdit}/>{item.details&&<p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{item.details}</p>}</div>

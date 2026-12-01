@@ -1,12 +1,33 @@
 import { Box3, Plane, Vector3 } from 'three';
 
-export function bimStoreys(storeys, roomBases, campus) {
-  const occupied = storeys.filter(floor => roomBases.has(floor.id));
-  const levels = campus && occupied.length ? occupied : storeys;
-  return levels.map(floor => {
+const roofName = /^(?:\d+[ ._-]+)?(?:dach|dachebene|flachdach|satteldach|pultdach|roof(?:[ _-]+level)?)(?:\s+[+-]\s*\d+(?:[.,]\d+)?\s*m?)?$/i;
+const datumName = /^(?:ok|uk|oberkante|unterkante)(?:[\s._-]|$)/i;
+const auxiliaryName = /^(?:attika|bedachung|flur|sanitär|treppenebene)(?:[\s._-]|$)/i;
+const storeyName = /^(?:\d+[ ._-]*)?(?:kg|ug|eg|og|dg|kellergeschoss|untergeschoss|erdgeschoss|obergeschoss|dachgeschoss)(?:\s+\d+)?$/i;
+export const isRoofStorey = (floor) => [floor.name, floor.longName].some(name => roofName.test(name?.trim() || ''));
+
+export function bimStoreys(storeys, roomBases, campus, { modelStoreys = storeys, includeReferenceLevels = false } = {}) {
+  const campusWithRooms = campus && storeys.some(floor => roomBases.has(floor.id));
+  const floors = storeys.map(floor => {
     const bases = roomBases.get(floor.id)?.slice().sort((a, b) => a - b);
     return { ...floor, base: bases?.[Math.floor(bases.length / 2)] ?? floor.base };
   }).sort((a, b) => a.base - b.base || a.id - b.id);
+  if (includeReferenceLevels) return campusWithRooms ? floors.filter(floor => roomBases.has(floor.id)) : floors;
+
+  const roofElevation = Math.max(...modelStoreys.filter(isRoofStorey).map(floor => floor.elevation).filter(Number.isFinite));
+  const roofBase = Math.max(...floors.filter(isRoofStorey).map(floor => floor.base));
+  return floors.filter(floor => {
+    const aboveRoof = Number.isFinite(floor.elevation) && Number.isFinite(roofElevation)
+      ? floor.elevation > roofElevation
+      : Number.isFinite(roofBase) && floor.base > roofBase + .01;
+    if (aboveRoof) return false;
+    if (isRoofStorey(floor)) return true;
+
+    const name = floor.name.trim();
+    const hasRooms = roomBases.has(floor.id);
+    if (datumName.test(name) || (!hasRooms && auxiliaryName.test(name))) return false;
+    return !campusWithRooms || hasRooms || storeyName.test(name);
+  });
 }
 
 export function storeySlice(floors, floor) {

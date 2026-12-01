@@ -1,4 +1,4 @@
-import { ArrowUpRight, Boxes, FileBox, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, Boxes, FileBox, Grid2X2, RefreshCw } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import IFCModelFrame from '@/components/bim/IFCModelFrame';
@@ -15,6 +15,7 @@ import StatCard from '@/components/StatCard';
 const EXAMPLE = { id: 'example', name: 'Beispielgebäude', example: true };
 const VIEWS = [
   { value: 'ansicht', label: '3D-Ansicht', icon: Boxes },
+  { value: 'plaene', label: '2D-Pläne', icon: Grid2X2 },
   { value: 'modelle', label: 'Modelle', icon: FileBox },
 ];
 
@@ -23,6 +24,7 @@ export default function BimViewer() {
   const selection = useBuildingSelection('bim');
   const [params, setParams] = useSearchParams();
   const [view, chooseView] = useWorkspaceView(VIEWS);
+  const planMode = view === 'plaene';
   const { models, loading, error, refresh } = useBuildingModels(scope.readable('bim'));
   const demo = scope.value === 'all' && !selection.building ? [EXAMPLE] : [];
   const choices = [...models, ...demo];
@@ -33,14 +35,16 @@ export default function BimViewer() {
     const next = choices.find(item => String(item.id) === id);
     if (!next) return;
     if (next.buildingID && String(next.buildingID) !== String(scope.building?.id)) {
-      scope.chooseBuilding(next.buildingID, { search: new URLSearchParams({ model: id }) });
+      const search = new URLSearchParams({ model: id });
+      if (planMode) search.set('reiter', 'plaene');
+      scope.chooseBuilding(next.buildingID, { search });
     } else {
       setParams(current => {
         const search = new URLSearchParams(current);
         search.set('model', id);
         search.delete('asset');
         search.delete('linkAsset');
-        search.delete('reiter');
+        if (!planMode) search.delete('reiter');
         return search;
       }, { preventScrollReset: true });
     }
@@ -76,7 +80,7 @@ export default function BimViewer() {
         </ul>
       </section>
     </>}
-    {view === 'ansicht' && <section className="glass-card surface overflow-hidden" aria-label="Modellarbeitsfläche">
+    {view !== 'modelle' && <section className="glass-card surface overflow-hidden" aria-label={planMode ? '2D-Grundrisse' : 'Modellarbeitsfläche'}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <label htmlFor="ifc-model" className="text-xs font-semibold text-muted-foreground">Modell</label>
@@ -91,8 +95,8 @@ export default function BimViewer() {
       {error && <p role="alert" className="px-4 py-3 text-sm text-destructive">{error.message}</p>}
       {model ? model.buildingID && scope.can(model.buildingID, 'maintenance')
         ? <BimAssetModel key={[model.id, params.get('asset'), params.get('linkAsset')].join('/')} model={model}
-          focusAsset={params.get('asset')} linkAsset={params.get('linkAsset')} />
-        : <IFCModelFrame key={model.id} document={model} presentation="bim" />
+          focusAsset={params.get('asset')} linkAsset={params.get('linkAsset')} planMode={planMode} />
+        : <IFCModelFrame key={model.id} document={model} presentation="bim" planMode={planMode} />
         : <p role="status" className="p-6 text-sm text-muted-foreground">{loading ? 'Modellliste wird geladen …'
           : selection.building && !models.length && !error ? 'Für dieses Gebäude ist kein Modell hinterlegt.'
             : requested ? 'Dieses Modell ist in der aktuellen Gebäudeauswahl nicht verfügbar.' : 'Wähle ein Gebäude oder ein Modell aus.'}</p>}

@@ -164,6 +164,10 @@ function SensorAlerts() {
   const acknowledged = alerts.filter((a) => a.status === 'quittiert').length;
   const resolved = alerts.filter((a) => a.status === 'erledigt').length;
   const critical = alerts.filter((a) => a.severity === 'critical' && a.status !== 'erledigt').length;
+  const showStatus = (status) => {
+    setTab(status);
+    setSeverity('all');
+  };
 
   return (
     <div className="space-y-5">
@@ -177,9 +181,12 @@ function SensorAlerts() {
       </PageHeader>
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Offen" value={`${open}`} hint="noch nicht bearbeitet" icon={BellRing} tone={open ? 'warn' : 'ok'} />
-        <StatCard label="Quittiert" value={`${acknowledged}`} hint="zur Kenntnis genommen" icon={Check} />
-        <StatCard label="Erledigt" value={`${resolved}`} hint="Wert wieder im Sollbereich oder abgeschlossen" icon={CheckCircle2} tone="ok" />
+        <StatCard label="Offen" value={open} hint="noch nicht bearbeitet" icon={BellRing} tone={open ? 'warn' : 'ok'}
+          onClick={() => showStatus('offen')} pressed={tab === 'offen' && severity === 'all'} />
+        <StatCard label="Quittiert" value={acknowledged} hint="zur Kenntnis genommen" icon={Check}
+          onClick={() => showStatus('quittiert')} pressed={tab === 'quittiert' && severity === 'all'} />
+        <StatCard label="Erledigt" value={resolved} hint="Wert wieder im Sollbereich oder abgeschlossen" icon={CheckCircle2} tone="ok"
+          onClick={() => showStatus('erledigt')} pressed={tab === 'erledigt' && severity === 'all'} />
         <StatCard label="Kritisch offen" value={`${critical}`} hint="kritische Überschreitungen" icon={ShieldAlert} tone={critical ? 'crit' : 'ok'} />
       </section>
 

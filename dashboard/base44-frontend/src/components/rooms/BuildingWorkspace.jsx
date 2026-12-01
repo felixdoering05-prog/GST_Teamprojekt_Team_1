@@ -48,7 +48,7 @@ function BuildingMetrics({ building, onSection }) {
     const missing = data.error ? '—' : '…';
     const inactive = data.sensors.filter(sensor => sensor.status !== 'aktiv').length;
     cards.push({label:'Inaktive Sensoren',value:ready?inactive:missing,error:data.error,
-      hint:'Inklusive defekter Sensoren',icon:Radio,tone:ready&&inactive?'warn':'default',link:`/sensorik?building=${id}`});
+      hint:'Inklusive defekter Sensoren',icon:Radio,tone:ready&&inactive?'warn':'default',link:`/sensorik?building=${id}&reiter=sensoren&sensorstatus=problem`});
     if (canRead('structure')) {
       const levels=data.rooms.map(room=>readingsForRoom(room,data.sensors,data.latest,data.thresholds).temperature.level);
       const measured=levels.filter(level=>level!=='unknown').length;
@@ -60,13 +60,9 @@ function BuildingMetrics({ building, onSection }) {
   }
   if (!cards.length) return null;
   return <section aria-label="Gebäudekennzahlen" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-    {cards.map(card => {
-      const content = <StatCard label={card.label} icon={card.icon} tone={card.tone || 'primary'}
-        value={card.value} hint={card.error ? 'Daten nicht verfügbar' : card.hint} />;
-      const style = 'min-w-0 rounded-xl text-left hover:ring-1 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
-      return card.link ? <Link key={card.label} className={style} to={card.link}>{content}</Link>
-        : <button key={card.label} className={style} type="button" onClick={() => onSection(card.section)}>{content}</button>;
-    })}
+    {cards.map(card => <StatCard key={card.label} label={card.label} icon={card.icon} tone={card.tone || 'primary'}
+      value={card.value} hint={card.error ? 'Daten nicht verfügbar' : card.hint}
+      to={card.link} onClick={card.section ? () => onSection(card.section) : undefined} />)}
   </section>;
 }
 

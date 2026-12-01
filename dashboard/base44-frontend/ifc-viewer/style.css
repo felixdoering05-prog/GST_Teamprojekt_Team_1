@@ -172,6 +172,56 @@ body:has(#map-attribution:not([hidden])) #tools, body:has(#map-attribution:not([
 .bim-presentation.campus-view :is(#modes, #tools, #home, #explode, #sync-status, #bim-view-settings label, #bim-floor) { display: none !important; }
 .bim-presentation.campus-view #bim-view-settings { min-width: 0; }
 .bim-presentation.campus-view #bim-active-view { margin: 0; font-size: 12px; font-weight: 650; }
+
+.bim-plan-mode #scene { visibility: hidden; }
+.bim-plan-mode :is(#labels, #modes, #view-controls, #tools, #camera-tools, #hint, #viewer-summary, #sync-status, #selection, #home, #commands, #map-attribution, #map-status, #bim-active-view) {
+  display: none !important;
+}
+.bim-presentation.bim-plan-mode #bim-view-settings {
+  z-index: 1;
+  min-width: min(185px, calc(100% - 130px));
+}
+#bim-plan {
+  position: absolute;
+  inset: 0;
+  background-color: #f7fafb;
+  background-image: radial-gradient(circle, #9fb0b64d .75px, transparent .9px);
+  background-size: 16px 16px;
+}
+#bim-plan-scroll { position: absolute; inset: 92px 0 0; overflow: auto; overscroll-behavior: contain; }
+#bim-plan-scroll:focus-visible { outline: 2px solid #728891; outline-offset: -2px; }
+#bim-plan-drawing { display: block; width: 100%; height: 100%; padding: 14px; }
+#bim-plan-status {
+  position: absolute; inset: 100px 16px 16px; display: grid; place-items: center; margin: 0;
+  color: #52636a; text-align: center;
+}
+#bim-plan-controls {
+  position: absolute; top: 16px; right: 16px; display: flex; padding: 3px; border-radius: 12px;
+  background: var(--panel); border: 1px solid #ffffffad; box-shadow: var(--glass-shadow);
+}
+.bim-plan-mode #bim-plan-controls button { min-width: 32px; min-height: 34px; padding: 4px; font-size: 16px; }
+.bim-plan-room { fill: #e4edf1; }
+.bim-plan-wall, .bim-plan-detail { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.bim-plan-wall { stroke: #344b55; stroke-width: 1.15; }
+.bim-plan-detail { stroke: #627b86; stroke-width: .8; }
+.bim-plan-label {
+  fill: #304c58; font-size: .53px; font-weight: 600; text-anchor: middle; dominant-baseline: central;
+  paint-order: stroke; stroke: #e4edf1; stroke-width: .12px;
+}
+[data-theme="dark"] #bim-plan {
+  background-color: #1d2b34;
+  background-image: radial-gradient(circle, #6d849163 .75px, transparent .9px);
+}
+[data-theme="dark"] #bim-plan-controls { border-color: #59717e; }
+[data-theme="dark"] #bim-plan-status { color: #cddbe0; }
+[data-theme="dark"] .bim-plan-room { fill: #314b58; }
+[data-theme="dark"] .bim-plan-wall { stroke: #c0d7e1; }
+[data-theme="dark"] .bim-plan-detail { stroke: #97b0bd; }
+[data-theme="dark"] .bim-plan-label { fill: #e4edf1; stroke: #314b58; }
+@media (max-width: 480px) {
+  #bim-plan-controls { top: 10px; right: 10px; }
+  #bim-plan-drawing { padding: 4px; }
+}
 #viewer-summary {
   position: absolute; top: 16px; left: 50%; z-index: 9; transform: translateX(-50%);
   display: flex; align-items: center; gap: 12px; max-width: calc(100% - 410px);

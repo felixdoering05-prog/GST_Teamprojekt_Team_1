@@ -37,7 +37,7 @@ export default function RoomSeriesChart({ points = [], metricKey, thresholds }) 
             {t && t.critical_max !== null && t.critical_max !== undefined ? (
               <ReferenceLine y={t.critical_max} stroke="#ef4444" strokeDasharray="4 4" />
             ) : null}
-            <Line type="monotone" dataKey="value" stroke={def.color} strokeWidth={2} dot={false} connectNulls />
+            <Line type="monotone" dataKey="value" stroke={def.color} strokeWidth={2} dot={data.length === 1 ? { r: 3 } : false} connectNulls />
           </LineChart>
         </ResponsiveContainer>
       )}

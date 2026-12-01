@@ -21,6 +21,7 @@ import { mountCampusOnly } from './campus-only.js';
 import { mountHeatLayer } from './heat-layer.js';
 import { mountRoomHeatView } from './room-heat-view.js';
 import { bimStoreys, mountBimStoreys } from './bim-storeys.js';
+import { mountBimFloorPlan } from './bim-floor-plan.js';
 import { bimSurface, mountBimCamera, studioGround } from './bim-stage.js';
 import { ifcAngle, mapLocation } from './map-location.js';
 import { createRoomSensors } from './room-sensors.js';
@@ -127,7 +128,7 @@ async function open() {
   const light = new THREE.DirectionalLight(0xfffbef, isBim ? 2.4 : 2.5); scene.add(light);
   const categories = new Map([[IFCWALL,'walls'],[IFCWALLSTANDARDCASE,'walls'],[IFCWALLELEMENTEDCASE,'walls'],[IFCDOOR,'doors'],[IFCWINDOW,'windows'],[IFCROOF,'roofs'],[IFCSLAB,'slabs']]);
   if (isRoomHeat || isBim) for (const type of [IFCCOLUMN, IFCCOLUMNSTANDARDCASE]) categories.set(type, 'columns');
-  if (isRoomHeat) {
+  if (isRoomHeat || (isBim && !readOnly)) {
     for (const type of [IFCFURNISHINGELEMENT, IFCFURNITURE, IFCSYSTEMFURNITUREELEMENT, IFCSTAIR, IFCSTAIRFLIGHT]) {
       categories.set(type, 'plan-details');
     }
@@ -735,7 +736,10 @@ async function open() {
   if (isBim) {
     const roomOnlyStoreys = spatial.storeys.filter(floor => !floorBounds.has(floor.id) && roomFloorBounds.has(floor.id))
       .map(floor => ({ ...floor, base: roomFloorBounds.get(floor.id).min.y, top: roomFloorBounds.get(floor.id).max.y }));
-    const floors = bimStoreys([...storeys, ...roomOnlyStoreys], roomBases, isCampus);
+    const floors = bimStoreys([...storeys, ...roomOnlyStoreys], roomBases, isCampus, {
+      modelStoreys: spatial.storeys, includeReferenceLevels: readOnly,
+    });
+    document.querySelector('#viewer-floor-count').textContent = formatCount(floors.length);
     const floorSelect = document.querySelector('#bim-floor');
     const explodeButton = document.querySelector('#explode');
     const campusButton = document.querySelector('#campus-fit');
@@ -743,7 +747,7 @@ async function open() {
     const activeView = document.querySelector('#bim-active-view');
     const full = floorSelect.options[0];
     const floorName = floor => floor.name.replace(/^(\d+)\.\s*OG$/, '$1. OG');
-    for (const floor of [...floors].reverse()) {
+    for (const floor of floors) {
       floorSelect.add(new Option(floorName(floor), String(floor.id)));
     }
     floorSelect.disabled = !floors.length;
@@ -787,7 +791,7 @@ async function open() {
       } else issueMarker.hidden = true;
       for (const [floor, label] of labels) {
         if (!exploded || selectedFloor !== null && floor.id !== selectedFloor) { label.hidden = true; continue; }
-        const point = floorBounds.get(floor.id).getCenter(new THREE.Vector3());
+        const point = (floorBounds.get(floor.id) ?? roomFloorBounds.get(floor.id)).getCenter(new THREE.Vector3());
         point.y = floor.base + bimFloors.elevationOffset(floor.id) + 1.15;
         placeLabel(label, point);
       }
@@ -936,10 +940,19 @@ async function open() {
         if (!destroyed) window.parent.postMessage({ type: 'd21-bim-objects-ready' }, location.origin);
       });
     }
+    const bimPlan = !readOnly && mountBimFloorPlan({ api, modelID, spatial, root, floors, boundsByMesh, elementTypes });
+    const defaultPlanFloor = floors.find(floor => /^(EG|Erdgeschoss)$/i.test(floor.name)) ?? floors[0];
+    let planMode = false;
+    function showSelectedPlan() {
+      const floor = floors.find(item => item.id === selectedFloor);
+      bimPlan.show(floor, floor ? floorName(floor) : '');
+    }
+
     floorSelect.onchange = () => {
-      selectedFloor = floorSelect.value ? Number(floorSelect.value) : null;
+      selectedFloor = floorSelect.value ? Number(floorSelect.value) : (planMode ? defaultPlanFloor?.id ?? null : null);
       exploded = false;
       updateBimView();
+      if (planMode) showSelectedPlan();
     };
     explodeButton.onclick = () => {
       exploded = !exploded;
@@ -948,6 +961,29 @@ async function open() {
     fitButton.setAttribute('aria-label', 'Modell einpassen');
     fitButton.title = 'Modell einpassen';
     document.querySelector('#bim-view-settings').hidden = false;
+    if (bimPlan) {
+      function receivePlanMode(event) {
+        if (event.source !== window.parent || event.origin !== location.origin ||
+            event.data?.type !== 'd21-bim-plan-mode' || typeof event.data.active !== 'boolean') return;
+        if (event.data.active === planMode) return;
+        planMode = event.data.active;
+        document.body.classList.toggle('bim-plan-mode', planMode);
+        full.hidden = planMode;
+        if (planMode) {
+          mode(false);
+          if (selectedFloor === null) selectedFloor = defaultPlanFloor?.id ?? null;
+          exploded = false;
+          updateBimView();
+          showSelectedPlan();
+        } else {
+          bimPlan.hide();
+          updateBimView();
+        }
+      }
+      window.addEventListener('message', receivePlanMode);
+      window.addEventListener('pagehide', () => window.removeEventListener('message', receivePlanMode), { once: true });
+      window.parent.postMessage({ type: 'd21-bim-plan-ready' }, location.origin);
+    }
     if (modelMap) {
       function receiveTerrain(event) {
         if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== 'd21-bim-terrain') return;
