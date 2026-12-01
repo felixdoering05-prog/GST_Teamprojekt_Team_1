@@ -1,3 +1,15 @@
+## 01.12.2026, morgens – Wärmevisualisierung und Heizungsdiagnostik
+
+Quellenabruf 01.12.2026; keine heutige Markteinführung oder Preisänderung belegt.
+
+- [BimEx BIM-IoT](https://www.bimex.co/de/services/iot): Integrationsdienstleister für Betreiber und BIM-Teams; Anbieterreferenzen beschreiben IFC/GLB-Webviewer, Live-Sensoren, Raumluftqualitäts-Heatmaps und Anlagenzwillinge. Kein öffentlicher Preis oder standardisiertes Lizenzmodell in der geprüften Quelle; Sprachassistent nicht bestätigt. Neu im geprüften Vergleich, kein unabhängig getestetes Produkt.
+- [Nemetschek dTwin](https://www.nemetschek-dtwin.com/pricing): bestehender Preisanker erneut bestätigt, Visualisierung ab 3.500 EUR/Jahr, Echtzeitintegration ab 5.000 EUR/Jahr, Enterprise individuell; jährliche Abrechnung, abhängig von Fläche und Speicher. Keine Preisänderung belegt.
+- [Siemens Building X Versionshinweise](https://www.siemens.com/de-de/products/building-x/release-notes/): Release Juni 2026 mit laut Hersteller ISO-50001-zertifiziertem Energy Manager und KI-gestützten Nachhaltigkeitsabläufen. Keine Zertifizierung von Nala oder garantierte Energieeinsparung ableitbar.
+
+**Nala-Abgleich:** [Commitvergleich](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/compare/a6109ae34fae2aacda7165b0ddeff3ddfa20cdf9...main) ergibt 17 Commits seit Referenzstand. [room-heating.js](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/blob/main/dashboard/backend/src/room-heating.js), Blob de7ff903a529a38ba3fb42bb3f9df8f851e33ee3, direkt gelesen: Prüfhinweis bei mindestens 1 K Soll-Ist-Abweichung über mindestens 120 Minuten, mindestens drei Messungen, maximal 75 Minuten Abstand, gleichbleibendem Sollwert und höchstens 0,3 K Temperaturanstieg gemäß implementierter Heuristik. Kein Nachweis eines hydraulischen Fehlers, keine Regelung. [RoomHeatInspector.jsx](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/blob/main/dashboard/base44-frontend/src/components/bim/RoomHeatInspector.jsx), Blob d45bd5b2f3e6303d033a8f113b2596781634ad64: 24-h-/7-Tage-Verläufe und explizite Datenlücken. Keine eigenen Laufzeit- oder D21-Tests.
+
+**Chance:** nachvollziehbare raumbezogene Heizungsprüfhinweise mit Messwertverlauf und IFC-Kontext. **Risiko:** falsche Ursacheninterpretation (Fenster, Belegung, Vorlauf, Heizzeiten); Heatmaps allein kein USP. Pilot: Hinweise gegen Vor-Ort-Befunde prüfen, Fehlalarmquote und Einrichtungszeit erfassen, Vollkosten gegen dTwin vergleichen. Exklusiver USP nicht belegt.
+
 ## 29.11.2026, abends – Wärmemanagement und API-Abhängigkeit
 
 Quellenabruf 29.11.2026; neu im geprüften Recherchebranch, keine heutige Markteinführung oder Preisänderung belegt.
