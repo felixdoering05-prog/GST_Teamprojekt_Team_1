@@ -23816,6 +23816,12 @@
     },
     "AR-Ansicht": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AR-Ansicht"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23826,6 +23832,12 @@
     },
     "Kein Messwert": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Messwert"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23836,6 +23848,12 @@
     },
     "Keine Messwerte geladen.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Messwerte geladen."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23846,6 +23864,12 @@
     },
     "Die Messwerte konnten nicht geladen werden.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Messwerte konnten nicht geladen werden."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23856,6 +23880,12 @@
     },
     "Keine Verbindung. Angezeigt werden die zuletzt geladenen Werte.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Verbindung. Angezeigt werden die zuletzt geladenen Werte."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23866,6 +23896,12 @@
     },
     "Das Modell ist sehr groß. Im Plan können Räume oder Wände fehlen.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Modell ist sehr groß. Im Plan können Räume oder Wände fehlen."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23876,6 +23912,12 @@
     },
     "Die Ortung wurde unterbrochen. Bitte einmal neu ausrichten.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Ortung wurde unterbrochen. Bitte einmal neu ausrichten."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -23886,6 +23928,12 @@
     },
     "Kamera wird nur auf dem iPhone ausgewertet.": {
       "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera wird nur auf dem iPhone ausgewertet."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "translated",
