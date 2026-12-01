@@ -28,7 +28,7 @@ Das Backend führt die additiven Migrationen während der bestehenden Initialisi
 
 | Objekt | Ergänzung |
 | --- | --- |
-| `app_ui_preferences` | `theme` mit Vorgabe `system`, `font_scale` mit Vorgabe 100 und `dashboard_layout` als optionales JSONB. Die vorhandene Darstellungseinstellung und ihre Revision bleiben erhalten. |
+| `app_ui_preferences` | `theme` mit Vorgabe `system`, `font_scale` mit Vorgabe 100, `font_family` mit Vorgabe `standard` (außerdem `atkinson`, `lexend`, `serif`) und `dashboard_layout` als optionales JSONB. Die vorhandene Darstellungseinstellung und ihre Revision bleiben erhalten. |
 | `app_building_issues` | Optionale Priorität und optionale IFC-Express-ID des Bauteils. Bei vorhandenen Meldungen bleibt die Priorität zunächst „Nicht festgelegt“. |
 | `app_issue_history` | Neue Einträge für Erfassung, Änderungen und Foto-Uploads. Erfasst werden Revision, Zeitpunkt, handelndes Konto und betroffene Felder. Aus Datenschutzgründen werden keine früheren Beschreibungstexte oder Fotos dupliziert. Der Verlauf folgt dem Löschverhalten der Meldung. |
 

@@ -34,17 +34,18 @@ test('migrates legacy preferences, validates layouts and keeps changes per accou
   });
   return { status: response.status, data: response.status === 401 ? null : await response.json() };
  }
- const defaults = { presentation_mode: false, revision: 0, theme: 'system', font_scale: 100, dashboard_layout: null, language: null, ruview_enabled: false };
+ const defaults = { presentation_mode: false, revision: 0, theme: 'system', font_scale: 100, font_family: 'standard', dashboard_layout: null, language: null, ruview_enabled: false };
  assert.deepEqual((await call(1)).data, { ...defaults, presentation_mode: true, revision: 7 });
  assert.deepEqual((await call(2)).data, defaults);
  assert.equal((await call(0)).status, 401);
 
  const layout = [{ id: 'issues', size: 'wide', filter: 'open' }, { id: 'model', size: 'small' }];
- const changed = await call(1, { revision: 7, theme: 'dark', font_scale: 130, dashboard_layout: layout });
+ const changed = await call(1, { revision: 7, theme: 'dark', font_scale: 130, font_family: 'lexend', dashboard_layout: layout });
  assert.equal(changed.status, 200);
- assert.deepEqual(changed.data, { ...defaults, theme: 'dark', font_scale: 130, dashboard_layout: layout, presentation_mode: true, revision: 8 });
+ assert.deepEqual(changed.data, { ...defaults, theme: 'dark', font_scale: 130, font_family: 'lexend', dashboard_layout: layout, presentation_mode: true, revision: 8 });
  assert.equal((await call(1, { revision: 7, theme: 'light' })).status, 409);
  assert.equal((await call(1, { revision: 8, font_scale: 135 })).status, 400);
+ assert.equal((await call(1, { revision: 8, font_family: 'comic-sans' })).status, 400);
  assert.equal((await call(1, { revision: 8, dashboard_layout: [layout[1], layout[1]] })).status, 400);
  assert.equal((await call(1, { revision: 8, dashboard_layout: [{ id: 'rooms', size: 'wide', filter: 'done' }] })).status, 400);
  assert.equal((await call(1, { revision: 8, user_id: 2, theme: 'light' })).status, 400);
