@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Activity, BrainCircuit, LayoutDashboard, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import PageHeader from '@/components/PageHeader';
 import WorkspaceNavigation from '@/components/WorkspaceNavigation';
@@ -20,6 +21,13 @@ const VIEWS = [
   { value: 'auffaelligkeiten', label: 'Auffälligkeiten', icon: ShieldAlert },
 ];
 const ASSETS_VIEW = { value: 'anlagen', label: 'Anlagentrends', icon: Activity };
+const FINDING_FILTERS = [
+  { value: '', label: 'Alle Ausprägungen' },
+  { value: 'critical', label: 'Nur kritisch' },
+  { value: 'warning', label: 'Nur Warnungen' },
+  { value: 'trend', label: 'Nur Trends' },
+];
+const isTrend = (finding) => ['steigend', 'fallend'].includes(finding.trend.direction);
 
 export default function Analysis() {
   const scope = useBuildingScope();
@@ -31,15 +39,17 @@ export default function Analysis() {
     <PageHeader workspace title="KI-Analyse" description={scope.label} />
     <WorkspaceNavigation label="Analysebereiche" items={views} value={view} onChange={chooseView} />
     {view === 'anlagen' && <AssetTrends buildings={trendBuildings} />}
-    <div hidden={view === 'anlagen'}><RoomAnalysis buildings={buildings} view={view} /></div>
+    <div hidden={view === 'anlagen'}><RoomAnalysis buildings={buildings} view={view} chooseView={chooseView} /></div>
   </div>;
 }
 
-function RoomAnalysis({ buildings, view }) {
+function RoomAnalysis({ buildings, view, chooseView }) {
   const editableBuildings = buildings.filter(building => building.is_owner);
   const data = useD21Data('', { buildingIDs: buildings.map(building => building.id).join(',') });
   const { toast } = useToast();
-  const [severity, setSeverity] = useState('all');
+  const [params] = useSearchParams();
+  const requestedFilter = params.get('auspraegung');
+  const filter = FINDING_FILTERS.some(option => option.value === requestedFilter) ? requestedFilter : '';
   const [onlyIssues, setOnlyIssues] = useState(true);
   const [running, setRunning] = useState(false);
 
@@ -55,18 +65,20 @@ function RoomAnalysis({ buildings, view }) {
   const summary = analysisSummary(results);
   const floorLabel = (room) => (data.floors.find((f) => f.id === room.floor_id) || {}).name || '';
 
-  const findings = results
-    .flatMap((result) => result.findings.map((finding) => ({ ...finding, room: result.room, roomStatus: result.status })))
+  const allFindings = results.flatMap(result => result.findings.map(finding => ({ ...finding, room: result.room })));
+  const findings = allFindings
     .filter((finding) => (onlyIssues ? finding.level !== 'ok' || finding.trend.direction !== 'stabil' : true))
-    .filter((finding) => (severity === 'all' ? true : finding.level === severity))
+    .filter((finding) => !filter || (filter === 'trend' ? isTrend(finding) : finding.level === filter))
     .sort((a, b) => {
       const order = { critical: 0, warning: 1, ok: 2, unknown: 3 };
       return (order[a.level] ?? 4) - (order[b.level] ?? 4);
     });
 
-  const trendFindings = results
-    .flatMap((result) => result.findings.map((finding) => ({ ...finding, room: result.room })))
-    .filter((finding) => finding.trend.direction === 'steigend' || finding.trend.direction === 'fallend');
+  const roomCount = (level) => new Set(allFindings.filter(finding => finding.level === level).map(finding => finding.room.id)).size;
+  const critical = roomCount('critical');
+  const warning = roomCount('warning');
+  const trendCount = allFindings.filter(isTrend).length;
+  const showFindings = (auspraegung) => chooseView('auffaelligkeiten', { auspraegung });
 
   const runCheck = async () => {
     setRunning(true);
@@ -132,9 +144,12 @@ function RoomAnalysis({ buildings, view }) {
       </div>
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Kritische Auffälligkeiten" value={`${summary.critical}`} hint="Räume mit kritischem Messwert" icon={ShieldCheck} tone={summary.critical ? 'crit' : 'ok'} />
-        <StatCard label="Warnungen" value={`${summary.warning}`} hint="Räume mit Grenzwertüberschreitung" icon={ShieldCheck} tone={summary.warning ? 'warn' : 'ok'} />
-        <StatCard label="Trends" value={`${trendFindings.length}`} hint="Messgrößen mit steigendem oder fallendem Verlauf" icon={RefreshCw} />
+        <StatCard label="Kritische Auffälligkeiten" value={critical} hint="Räume mit kritischem Messwert" icon={ShieldCheck} tone={critical ? 'crit' : 'ok'}
+          onClick={() => showFindings('critical')} />
+        <StatCard label="Warnungen" value={warning} hint="Räume mit Warnwert" icon={ShieldCheck} tone={warning ? 'warn' : 'ok'}
+          onClick={() => showFindings('warning')} />
+        <StatCard label="Trends" value={trendCount} hint="Messgrößen mit steigendem oder fallendem Verlauf" icon={RefreshCw}
+          onClick={() => showFindings('trend')} />
         <StatCard label="Messwerte im Zeitraum" value={data.series.length.toLocaleString('de-DE')} hint="letzte 24 Stunden (Stundenwerte)" icon={SlidersHorizontal} />
       </section>
       {summary.causes.length > 0 && (
@@ -157,13 +172,10 @@ function RoomAnalysis({ buildings, view }) {
         <div className="grid gap-4 sm:grid-cols-3">
           <SelectField
             label="Ausprägung"
-            value={severity}
-            onChange={(e) => setSeverity(e.target.value)}
-            options={[
-              { value: 'all', label: 'Alle Ausprägungen' },
-              { value: 'critical', label: 'Nur kritisch' },
-              { value: 'warning', label: 'Nur Warnungen' },
-            ]}
+            aria-label="Ausprägung"
+            value={filter}
+            onChange={(e) => showFindings(e.target.value)}
+            options={FINDING_FILTERS}
           />
           <div className="space-y-1.5 sm:col-span-2">
             <p className="text-xs font-medium text-foreground">Umfang</p>
@@ -189,7 +201,7 @@ function RoomAnalysis({ buildings, view }) {
             compact
             icon={ShieldCheck}
             title="Keine Auffälligkeiten gefunden"
-            description="Alle Messwerte liegen im Sollbereich und zeigen keine ausgeprägten Trends. Die Bewertung folgt den hinterlegten Grenzwerten."
+            description={filter ? 'Für diese Ausprägung gibt es keine Ergebnisse.' : 'Für den gewählten Umfang gibt es keine Ergebnisse.'}
           />
         ) : (
           <div className="grid gap-4 xl:grid-cols-2">

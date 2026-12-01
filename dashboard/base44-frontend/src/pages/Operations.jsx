@@ -162,17 +162,18 @@ function OperationsContent({ buildingRecord, mode, selectedAsset, initialTask, v
   const taskRows = tasks.filter(row => taskMatchesView(row) && (!asset || row.asset_id === asset.id) && (!statusFilter || statusFilter === row.work_status) &&
     matches([row.title, assets.find(item => item.id === row.asset_id)?.name]));
   const linked = asset ? tasks.filter(row => row.asset_id === asset.id) : [];
+  const sectionLink = (section) => '?' + new URLSearchParams({ building, reiter: section });
   return <div className="space-y-5">
     {view === 'uebersicht' && !asset && !initialTask && <section className="workspace-metrics" aria-label={isAssets ? 'Anlagenkennzahlen' : 'Wartungskennzahlen'}>
       {isAssets ? <>
         <StatCard label="Technische Anlagen" value={assets.length} icon={Wrench} />
-        <StatCard label="Anlagen mit Handlungsbedarf" value={assets.filter(needsAttention).length} icon={AlertTriangle} tone="warn" />
-        <StatCard label="Mit BIM-Zuordnung" value={assets.filter((row) => row.ifc_reference).length} icon={Box} />
+        <StatCard label="Anlagen mit Handlungsbedarf" value={assets.filter(needsAttention).length} icon={AlertTriangle} tone="warn" to={sectionLink('handlungsbedarf')} />
+        <StatCard label="Mit BIM-Zuordnung" value={assets.filter((row) => row.ifc_reference).length} icon={Box} to={sectionLink('bim')} />
       </> : <>
         <StatCard label="Offene Wartungen" value={tasks.filter((row) => row.work_status !== 'completed').length} icon={Wrench} />
-        <StatCard label="Bald fällig oder überfällig" value={dueTasks.length} icon={CalendarClock} tone="warn" />
-        <StatCard label="In Bearbeitung" value={tasks.filter((row) => row.work_status === 'in_progress').length} icon={Clock3} />
-        <StatCard label="Abgeschlossen" value={tasks.filter((row) => row.work_status === 'completed').length} icon={CheckCircle2} />
+        <StatCard label="Bald fällig oder überfällig" value={dueTasks.length} icon={CalendarClock} tone="warn" to={sectionLink('faellig')} />
+        <StatCard label="In Bearbeitung" value={tasks.filter((row) => row.work_status === 'in_progress').length} icon={Clock3} to={sectionLink('bearbeitung')} />
+        <StatCard label="Abgeschlossen" value={tasks.filter((row) => row.work_status === 'completed').length} icon={CheckCircle2} to={sectionLink('erledigt')} />
       </>}
     </section>}
     {isAssets && asset ? <section className="surface space-y-4 p-5">

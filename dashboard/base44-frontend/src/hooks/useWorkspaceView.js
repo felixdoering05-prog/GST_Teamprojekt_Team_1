@@ -6,15 +6,17 @@ export function useWorkspaceView(items, { clear = [] } = {}) {
   const requested = params.get('reiter');
   const view = items.some((item) => item.value === requested) ? requested : fallback;
 
-  function choose(next) {
-    if (!items.some((item) => item.value === next) || (next === view && !clear.some((key) => params.has(key)))) return;
-    setParams((previous) => {
-      const search = new URLSearchParams(previous);
-      clear.forEach((key) => search.delete(key));
-      if (next === fallback) search.delete('reiter');
-      else search.set('reiter', next);
-      return search;
-    }, { preventScrollReset: true });
+  function choose(next, filters = {}) {
+    if (!items.some((item) => item.value === next)) return;
+    const search = new URLSearchParams(params);
+    clear.forEach((key) => search.delete(key));
+    if (next === fallback) search.delete('reiter');
+    else search.set('reiter', next);
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) search.set(key, value);
+      else search.delete(key);
+    }
+    if (search.toString() !== params.toString()) setParams(search, { preventScrollReset: true });
   }
 
   return [view, choose];

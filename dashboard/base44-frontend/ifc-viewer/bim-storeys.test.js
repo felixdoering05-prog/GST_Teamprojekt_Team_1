@@ -14,7 +14,44 @@ test('campus storeys use the room floor datum and exclude IFC reference levels',
   const floors = bimStoreys(storeys, roomBases, true);
   assert.deepEqual(floors.map(({ id, base }) => [id, base]), [[1, -2.5], [3, 0], [4, 3.6]]);
   assert.deepEqual(storeySlice(floors, floors[1]), { bottom: -.36, top: 1.55 });
-  assert.equal(bimStoreys(storeys, roomBases, false).length, 4);
+  assert.deepEqual(bimStoreys(storeys, roomBases, false).map(floor => floor.id), [1, 3, 4]);
+  assert.equal(bimStoreys(storeys, roomBases, false, { includeReferenceLevels: true }).length, 4);
+});
+
+test('the D21 floor selector lists the building floors and the roof in both model modes', () => {
+  const storeys = [
+    ['KG', -2.5], ['Flur Hof', -1.46], ['Flur Straßenseite', -1.1], ['UK BP EG', -.27],
+    ['EG', 0], ['UK BP Treppenhaus 1 OG', 3.62], ['1.OG', 3.81], ['Sanitär 1.OG', 5.31],
+    ['2. OG', 7.58], ['Treppenebene 2 3 OG', 9.98], ['3. OG', 11.45], ['Bedachung', 11.55],
+    ['Attika', 11.75], ['UK DeckeTreppenhaus 3.OG', 14.36], ['OK Treppenhaus 3. OG', 14.62],
+    ['Dach', 14.79], ['Aufzugsüberfahrt', 15.2],
+  ].map(([name, elevation], id) => ({ id, name, elevation, base: elevation - .12, top: elevation + .5 }));
+  const roomBases = new Map([
+    [0, [-2.5]], [4, [0]], [6, [3.81]], [8, [7.58]], [10, [11.45]],
+  ]);
+  for (const campus of [false, true]) {
+    const names = bimStoreys(storeys, roomBases, campus).map(floor => floor.name);
+    assert.deepEqual(names, ['KG', 'EG', '1.OG', '2. OG', '3. OG', 'Dach']);
+  }
+});
+
+test('IFC roof elevations can cap the menu even when the roof has no floor geometry', () => {
+  const storeys = [
+    { id: 1, name: 'Lower mezzanine', elevation: 3, base: 2.8, top: 6 },
+    { id: 2, name: 'Mechanical level', elevation: 11, base: 8, top: 12 },
+  ];
+  assert.deepEqual(bimStoreys(storeys, new Map(), false).map(floor => floor.id), [1, 2]);
+  const roof = { id: 3, name: 'A-90', longName: 'Roof Level', elevation: 10 };
+  assert.deepEqual(bimStoreys(storeys, new Map(), false, { modelStoreys: [...storeys, roof] }).map(floor => floor.id), [1]);
+});
+
+test('the roof also caps storeys when only geometry supplies their heights', () => {
+  const floors = [
+    { id: 1, name: 'Dachgeschoss', base: 8, top: 10.1 },
+    { id: 2, name: 'Dach', base: 10, top: 10.4 },
+    { id: 3, name: 'Upper service level', base: 11, top: 11.4 },
+  ];
+  assert.deepEqual(bimStoreys(floors, new Map(), false).map(floor => floor.id), [1, 2]);
 });
 
 test('a storey cut hides the other levels while preserving local and shared element visibility', () => {

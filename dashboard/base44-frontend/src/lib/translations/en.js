@@ -113,6 +113,7 @@ const en = {
   "2.04 Lager Ersatzteile": "2.04 Spare parts storage",
   "2025 im Überblick": "2025 at a glance",
   "2D-Grundriss": "2D floor plan",
+  "2D-Pläne": "2D plans",
   "3 Kalendermonate": "3 calendar months",
   "3D-Geschossschnitt": "3D storey section",
   "3D-Modell": "3D model",

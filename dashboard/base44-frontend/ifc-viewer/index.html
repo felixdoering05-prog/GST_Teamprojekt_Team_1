@@ -5,6 +5,17 @@
 <link rel="stylesheet" href="style.css"><title>IFC-Modellansicht · Nala Solutions</title></head><body>
 <main id="scene" aria-label="Interaktives IFC-Gebäudemodell"></main><div id="labels" aria-hidden="true"></div><div id="status" role="status">3D-Modell wird vorbereitet …</div>
 <section id="bim-view-settings" aria-label="Gebäudeansicht" hidden><label for="bim-floor">Geschoss</label><select id="bim-floor" disabled><option value="">Gesamtes Gebäude</option></select><output id="bim-active-view" aria-live="polite"></output></section>
+<section id="bim-plan" aria-label="2D-Grundriss" hidden>
+  <div id="bim-plan-scroll" role="region" aria-label="Grundriss verschieben" tabindex="0">
+    <svg id="bim-plan-drawing" role="img"></svg>
+  </div>
+  <p id="bim-plan-status" role="status" hidden></p>
+  <div id="bim-plan-controls" role="group" aria-label="Grundriss zoomen">
+    <button id="plan-zoom-out" type="button" aria-label="Verkleinern" title="Verkleinern">−</button>
+    <button id="plan-zoom-reset" type="button" aria-label="Zoom zurücksetzen" title="Zoom zurücksetzen">⤢</button>
+    <button id="plan-zoom-in" type="button" aria-label="Vergrößern" title="Vergrößern">+</button>
+  </div>
+</section>
 <nav id="modes" aria-label="Modellbereich"><button id="model-mode" aria-pressed="true" disabled>Modellansicht</button><button id="home-mode" aria-pressed="false" disabled>Smart Home</button></nav>
 <section id="viewer-summary" aria-label="IFC-Modellübersicht" role="status" aria-live="polite" hidden>
   <div class="summary-heading"><span class="summary-ready-dot" aria-hidden="true"></span><span><strong id="viewer-summary-title">IFC-Modell</strong><small id="viewer-summary-state">Modell bereit</small></span></div>
