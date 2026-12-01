@@ -46,7 +46,7 @@ final class NalaNotificationDelegate: NSObject, UNUserNotificationCenterDelegate
 
 struct LaunchIntroView: View {
     private let ink = Color(red: 0.07, green: 0.17, blue: 0.29)
-    private let accent = Color(red: 0.07, green: 0.49, blue: 0.51)
+    private let accent = Color(red: 0.32, green: 0.36, blue: 0.22) // Nala-Oliv, dunkel genug für Text
 
     var body: some View {
         GeometryReader { geometry in
@@ -57,17 +57,13 @@ struct LaunchIntroView: View {
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
                         .tracking(2.5)
                         .foregroundStyle(accent)
-                    Image(systemName: "building.2.crop.circle.fill")
-                        .font(.system(size: 100))
-                        .foregroundStyle(accent)
-                        .accessibilityHidden(true)
+                    Image("NalaLogo").resizable().scaledToFit()
+                        .frame(maxWidth: 300)
+                        .accessibilityLabel(Text(verbatim: "nala SOLUTIONS"))
                     RoundedRectangle(cornerRadius: 2)
                         .fill(accent)
                         .frame(width: 44, height: 3)
                     VStack(spacing: 8) {
-                        Text("Nala")
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            .foregroundStyle(ink)
                         Text("Dein Gebäude. Digital verstanden.")
                             .font(.system(.headline, design: .rounded, weight: .medium))
                             .foregroundStyle(accent)
@@ -93,6 +89,7 @@ struct LaunchIntroView: View {
             .padding(.horizontal, 32)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.white.ignoresSafeArea())
+            .environment(\.colorScheme, .light) // weißer Hintergrund, deshalb immer das dunkle Logo
         }
         .accessibilityElement(children: .combine)
     }

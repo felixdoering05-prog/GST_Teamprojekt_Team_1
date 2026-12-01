@@ -2,14 +2,15 @@ import SwiftUI
 import ARKit
 import SceneKit
 
-// Futuristic AR presentation of SIMULATED room climate: holographic panels float above the centres
-// of nearby rooms (placed through the plan calibration) and a HUD shows the current room with ring
-// gauges. Everything is labelled "Simulation"; no values are measured or uploaded.
+// AR presentation of the latest room readings: holographic panels float above the centres of nearby
+// rooms (placed through the plan calibration) and a HUD shows the current room with ring gauges.
+// Only real readings are shown. Rooms without sensors say so; outdated values are labelled.
 
 struct RoomARExperience: View {
     @ObservedObject var tracker: ARPositionTracker
     let calibration: PlanCalibration
     let rooms: [LocatorRoom]
+    let overlay: LocatorOverlay?
     let floors: [(id: Int, name: String, base: Double)]
     let currentFloorID: Int?
     let currentRoom: LocatorRoom?
@@ -20,21 +21,19 @@ struct RoomARExperience: View {
     private var nearby: [LocatorRoom] {
         guard let floor, let p = tracker.position else { return [] }
         let me = calibration.model(CGPoint(x: Double(p.x), y: Double(p.z)))
-        return rooms.filter { $0.storey_id == floor.id }
+        return rooms.filter { $0.isOn(floor: floor.id, base: floor.base) }
             .map { ($0, hypot($0.center.x - me.x, $0.center.y - me.y)) }
             .filter { $0.1 < 18 }.sorted { $0.1 < $1.1 }.prefix(14).map(\.0)
     }
 
     var body: some View {
         ZStack {
-            HologramSceneView(session: tracker.session, calibration: calibration, rooms: nearby, floorBase: floor?.base ?? calibration.floorBase, highlight: currentRoom?.id, reduceMotion: reduceMotion)
+            HologramSceneView(session: tracker.session, calibration: calibration, rooms: nearby, overlay: overlay, floorBase: floor?.base ?? calibration.floorBase, highlight: currentRoom?.id, reduceMotion: reduceMotion)
                 .ignoresSafeArea()
             LinearGradient(colors: [.black.opacity(0.45), .clear, .clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false)
             VStack(spacing: 0) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("SIMULATION", systemImage: "testtube.2").font(.caption.weight(.heavy)).tracking(1.5)
-                            .padding(.horizontal, 10).padding(.vertical, 5).background(Color.orange.opacity(0.85), in: Capsule()).foregroundStyle(.black)
                         Text(currentRoom?.name ?? "Außerhalb eines Raums").font(.system(.title3, design: .rounded, weight: .bold)).foregroundStyle(.white)
                         Text((floor?.name ?? "") + " · " + tracker.trackingNote).font(.caption).foregroundStyle(.white.opacity(0.75))
                     }
@@ -44,12 +43,14 @@ struct RoomARExperience: View {
                 }.padding(.horizontal, 20).padding(.top, 8)
                 Spacer()
                 if let room = currentRoom {
-                    TimelineView(.periodic(from: .now, by: 2)) { context in
-                        let v = RoomClimateSim.values(room: room.id, at: context.date)
-                        HStack(spacing: 14) {
-                            HUDGauge(value: v.temperature, range: 16...28, text: v.temperature.formatted(.number.precision(.fractionLength(1))), unit: "°C", title: "Temperatur", color: .orange, reduceMotion: reduceMotion)
-                            HUDGauge(value: v.co2, range: 400...1500, text: Int(v.co2).formatted(), unit: "ppm", title: "CO₂", color: v.co2 > 1000 ? .red : .mint, reduceMotion: reduceMotion)
-                            HUDGauge(value: v.humidity, range: 20...70, text: Int(v.humidity).formatted(), unit: "%", title: "Feuchte", color: .cyan, reduceMotion: reduceMotion)
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        let readings = overlay?.readings(for: room) ?? []
+                        Group {
+                            if readings.isEmpty {
+                                Text(overlay == nil ? "Keine Messwerte geladen." : "Für diesen Raum liegt noch kein Messwert vor.").font(.subheadline).foregroundStyle(.white).frame(maxWidth: .infinity)
+                            } else {
+                                HStack(alignment: .top, spacing: 14) { ForEach(readings) { HUDGauge(reading: $0, now: context.date, reduceMotion: reduceMotion) } }
+                            }
                         }
                         .padding(16)
                         .background(.ultraThinMaterial.opacity(0.9), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -58,7 +59,7 @@ struct RoomARExperience: View {
                 } else {
                     Text("Geh in einen Raum, um seine Werte zu sehen.").font(.subheadline).foregroundStyle(.white).padding(14).background(.ultraThinMaterial, in: Capsule())
                 }
-                Text("Simulierte Werte – keine Messung. Kamera wird nur auf dem iPhone ausgewertet.").font(.caption2).foregroundStyle(.white.opacity(0.7)).padding(.top, 10).padding(.bottom, 6)
+                Text("Kamera wird nur auf dem iPhone ausgewertet.").font(.caption2).foregroundStyle(.white.opacity(0.7)).padding(.top, 10).padding(.bottom, 6)
             }.padding(.horizontal, 16)
         }
         .statusBarHidden()
@@ -66,14 +67,16 @@ struct RoomARExperience: View {
 }
 
 private struct HUDGauge: View {
-    let value: Double
-    let range: ClosedRange<Double>
-    let text: String
-    let unit: String
-    let title: String
-    let color: Color
+    let reading: RoomReading
+    let now: Date
     let reduceMotion: Bool
-    private var fraction: Double { min(1, max(0, (value - range.lowerBound) / (range.upperBound - range.lowerBound))) }
+    private var stale: Bool { reading.isStale(at: now) }
+    private var range: ClosedRange<Double> {
+        switch reading.metric { case .temperature: 16...28; case .co2: 400...1500; case .humidity: 20...70 }
+    }
+    private var color: Color { stale ? .gray : reading.hudColor }
+    private var text: String { reading.value.formatted(.number.precision(.fractionLength(reading.metric == .temperature ? 1 : 0))) }
+    private var fraction: Double { min(1, max(0, (reading.value - range.lowerBound) / (range.upperBound - range.lowerBound))) }
     var body: some View {
         VStack(spacing: 6) {
             ZStack {
@@ -83,31 +86,46 @@ private struct HUDGauge: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 1.2), value: fraction)
                 VStack(spacing: 0) {
                     Text(text).font(.system(.headline, design: .rounded, weight: .bold)).monospacedDigit().contentTransition(.numericText())
-                    Text(unit).font(.caption2.weight(.semibold)).opacity(0.75)
+                    Text(reading.metric.unit).font(.caption2.weight(.semibold)).opacity(0.75)
                 }.foregroundStyle(.white)
             }.frame(width: 84, height: 84)
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+            Text(LocalizedStringKey(reading.metric.title)).font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.85))
+            if let date = reading.date { Text(date.formatted(.relative(presentation: .named))).font(.caption2).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center) }
+            if stale { Text("Veraltet").font(.caption2.weight(.bold)).foregroundStyle(.orange) }
         }.frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine).accessibilityLabel("\(title) \(text) \(unit), Simulation")
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private extension RoomReading {
+    var hudColor: Color {
+        switch metric { case .temperature: .orange; case .co2: value > 1000 ? .red : .mint; case .humidity: .cyan }
     }
 }
 
 /// The holographic room panel rendered into a texture for SceneKit.
 private struct HologramCard: View {
     let name: String
-    let values: RoomClimateSim.Values
+    let readings: [RoomReading]
+    let loaded: Bool
     let highlighted: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(name).font(.system(size: 26, weight: .bold, design: .rounded)).lineLimit(1)
                 Spacer(minLength: 8)
-                Text("SIM").font(.system(size: 15, weight: .heavy)).padding(.horizontal, 8).padding(.vertical, 3).background(Color.orange, in: Capsule()).foregroundStyle(.black)
+                if readings.contains(where: { $0.isStale() }) { tag("Veraltet") }
             }
-            HStack(spacing: 18) {
-                metric("thermometer.medium", values.temperature.formatted(.number.precision(.fractionLength(1))) + "°", .orange)
-                metric("aqi.medium", Int(values.co2).formatted(), values.co2 > 1000 ? .red : .mint)
-                metric("humidity.fill", Int(values.humidity).formatted() + "%", .cyan)
+            if readings.isEmpty {
+                Text(loaded ? "Kein Messwert" : "Keine Messwerte geladen.").font(.system(size: 24, weight: .semibold, design: .rounded)).opacity(0.8)
+            } else {
+                HStack(spacing: 18) {
+                    ForEach(readings) { reading in
+                        let digits = reading.metric == .temperature ? 1 : 0
+                        metric(reading.metric.symbol, reading.value.formatted(.number.precision(.fractionLength(digits))) + (reading.metric == .temperature ? "°" : reading.metric == .humidity ? "%" : ""),
+                               reading.isStale() ? .gray : reading.hudColor)
+                    }
+                }
             }
         }
         .foregroundStyle(.white)
@@ -115,6 +133,9 @@ private struct HologramCard: View {
         .frame(width: 420, height: 170, alignment: .leading)
         .background(LinearGradient(colors: [Color(red: 0.02, green: 0.15, blue: 0.25).opacity(0.82), Color(red: 0.12, green: 0.05, blue: 0.30).opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(highlighted ? Color.yellow : Color.cyan.opacity(0.9), lineWidth: highlighted ? 4 : 2.5))
+    }
+    private func tag(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(.system(size: 15, weight: .heavy)).padding(.horizontal, 8).padding(.vertical, 3).background(Color.orange, in: Capsule()).foregroundStyle(.black)
     }
     private func metric(_ symbol: String, _ text: String, _ color: Color) -> some View {
         HStack(spacing: 6) { Image(systemName: symbol).foregroundStyle(color); Text(text).font(.system(size: 28, weight: .bold, design: .rounded)).monospacedDigit() }
@@ -125,6 +146,7 @@ private struct HologramSceneView: UIViewRepresentable {
     let session: ARSession
     let calibration: PlanCalibration
     let rooms: [LocatorRoom]
+    let overlay: LocatorOverlay?
     let floorBase: Double
     let highlight: Int?
     let reduceMotion: Bool
@@ -141,7 +163,7 @@ private struct HologramSceneView: UIViewRepresentable {
         return view
     }
     func updateUIView(_ uiView: ARSCNView, context: Context) {
-        context.coordinator.update(rooms: rooms, calibration: calibration, floorBase: floorBase, highlight: highlight, reduceMotion: reduceMotion)
+        context.coordinator.update(rooms: rooms, overlay: overlay, calibration: calibration, floorBase: floorBase, highlight: highlight, reduceMotion: reduceMotion)
     }
     static func dismantleUIView(_ uiView: ARSCNView, coordinator: Coordinator) { coordinator.stop() }
 
@@ -149,6 +171,7 @@ private struct HologramSceneView: UIViewRepresentable {
         var root: SCNNode?
         private var nodes: [Int: (node: SCNNode, panel: SCNPlane, room: LocatorRoom)] = [:]
         private var highlight: Int?
+        private var overlay: LocatorOverlay?
         private var timer: Timer?
 
         func start() {
@@ -157,10 +180,11 @@ private struct HologramSceneView: UIViewRepresentable {
         }
         func stop() { timer?.invalidate(); timer = nil; nodes.values.forEach { $0.node.removeFromParentNode() }; nodes = [:] }
 
-        func update(rooms: [LocatorRoom], calibration: PlanCalibration, floorBase: Double, highlight: Int?, reduceMotion: Bool) {
+        func update(rooms: [LocatorRoom], overlay: LocatorOverlay?, calibration: PlanCalibration, floorBase: Double, highlight: Int?, reduceMotion: Bool) {
             guard let root else { return }
             let changedHighlight = highlight != self.highlight
             self.highlight = highlight
+            self.overlay = overlay
             let wanted = Set(rooms.map(\.id))
             for (id, entry) in nodes where !wanted.contains(id) { entry.node.removeFromParentNode(); nodes[id] = nil }
             // Panels sit ~1.75 m above the floor of the room's storey (calibration was taken at hand height ~1.3 m).
@@ -169,6 +193,7 @@ private struct HologramSceneView: UIViewRepresentable {
                 let p = calibration.ar(room.center)
                 let position = SCNVector3(Float(p.x), Float(floorY + 1.75), Float(p.y))
                 if let entry = nodes[room.id] {
+                    nodes[room.id]?.room = room // Name kann nachträglich geladen worden sein.
                     let o = entry.node.position
                     if abs(o.x - position.x) > 0.15 || abs(o.z - position.z) > 0.15 || abs(o.y - position.y) > 0.3 { entry.node.position = position }
                     continue
@@ -206,7 +231,7 @@ private struct HologramSceneView: UIViewRepresentable {
         }
 
         private func texture(_ room: LocatorRoom, highlighted: Bool) -> UIImage? {
-            let renderer = ImageRenderer(content: HologramCard(name: room.shortName, values: RoomClimateSim.values(room: room.id), highlighted: highlighted))
+            let renderer = ImageRenderer(content: HologramCard(name: room.shortName, readings: overlay?.readings(for: room) ?? [], loaded: overlay != nil, highlighted: highlighted))
             renderer.scale = 2
             return renderer.uiImage
         }

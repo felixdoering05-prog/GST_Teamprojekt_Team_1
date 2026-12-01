@@ -163,7 +163,7 @@ struct HAPlanRoomPicker: View {
     private func receive(_ data: Data) {
         loading = false
         guard let value = try? JSONDecoder().decode(LocatorModel.self, from: data), !value.rooms.isEmpty else { problem = "Im Modell wurden keine Räume gefunden."; return }
-        plan = value; floorID = value.floors.first(where: { $0.base >= -0.5 })?.id ?? value.floors.first?.id
+        plan = value; floorID = value.defaultFloorID
         if let modelURL { try? FileManager.default.removeItem(at: modelURL.deletingLastPathComponent()) }
         modelURL = nil
     }

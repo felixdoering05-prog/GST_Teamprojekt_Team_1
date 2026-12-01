@@ -1,5 +1,14 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – iPhone 1.0.157: „Wo bin ich?“ mit echten Messwerten, neues nala-Logo
+
+- „Wo bin ich?“ und die AR-Ansicht zeigen nur noch **echte Messwerte** mit Messzeit. Simulation und Testwerte sind entfernt. Räume ohne Werte zeigen „Kein Messwert“, veraltete Werte sind gekennzeichnet (Grenzen wie in „Raumklima live“).
+- Doppelte, deckungsgleiche Räume zählen als ein Raum, mit den Werten, Lampen und Geräten beider Räume. Lampen und Geräte werden nur beim passenden IFC-Modell angezeigt. Geänderte Raumnamen werden übernommen, die Raumnummer bleibt sichtbar.
+- Räume in Bereichen und Räume ohne Geschoss werden besser zugeordnet. Bei überlappenden Räumen gilt der kleinste. Das vorausgewählte Geschoss richtet sich nach der IFC-Höhe.
+- Behoben: Räume waren im Plan nicht eingefärbt. Mängel aus „Wo bin ich?“ konnten in der 3D-Ansicht versetzt liegen, weil beide einen anderen Nullpunkt nutzten. Bereits gespeicherte Mängel bleiben unverändert.
+- Nach einer Pause im Hintergrund fordert die App zum neuen Ausrichten auf. Bei gekürzten Plänen erscheint ein Hinweis.
+- App-Icon, Startbildschirm und Willkommensseite zeigen das neue nala-Logo.
+
 ## 1. Dezember 2026 – D21: Raumklima-Verlauf über mehr als einen Tag
 
 - Alle Vilisto-Thermostatwerte von D21 liegen im Vilisto-Archiv, in die Anzeige kommen aber nur die neuesten 6.000; bei 171 Thermostaten reicht das für etwa einen Tag. Der Raumklima-Verlauf (7 Tage, 30 Tage, Max) liest ältere Werte jetzt aus dem Archiv, ohne Werte doppelt zu zählen. Die Messwert-Zählung im Betrachtungszeitraum schließt sie ein. Das Archiv beginnt am 29.11.2026.
@@ -246,13 +255,11 @@
 
 [Anleitung](docs/plan-zu-ifc.md)
 
-
 ## 05.11.2026 – Automatische IFC-Platzierung (iPhone 1.0.98)
 
 - Ein gemeinsamer Schritt „Automatisch platzieren & Karte laden“, Zahlenfelder unter Details.
 - IFC MapConversion mit expliziter EPSG-Referenz (UTM / Web Mercator), Modellmittelpunkt, Einheiten und Nordrichtung werden ausgewertet. Alternativ IFC-Site-GPS mit TrueNorth oder passender vorhandener OSM-Grundriss.
 - Unklare Angaben bleiben manuell korrigierbar; 180°-Mehrdeutigkeit wird angezeigt. Kein Anschluss an ein amtliches Geoportal, keine vermessungstechnische Freigabe.
-
 
 [← Projektübersicht](README.md)
 
