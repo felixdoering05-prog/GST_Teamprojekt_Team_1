@@ -1,4 +1,4 @@
-import { isRoofStorey, storeySlice } from './bim-storeys.js';
+import { storeySlice } from './bim-storeys.js';
 import { makeFloorPlan, readRoomFootprints } from './room-floor-geometry.js';
 
 const svgElement = (tag, attributes) => {
@@ -37,9 +37,7 @@ export function mountBimFloorPlan({ api, modelID, spatial, root, floors, boundsB
       root.updateMatrixWorld(true);
       roomFootprints ??= readRoomFootprints(api, modelID, spatial, root.matrixWorld);
       const storey = { ...floor, cut: storeySlice(floors, floor).top, rooms: roomFootprints.get(floor.id) || [] };
-      const projection = isRoofStorey(floor);
-      const plan = makeFloorPlan(storey, root.children, boundsByMesh, elementTypes, { projection });
-      plans.set(floor.id, plan ?? makeFloorPlan(storey, root.children, boundsByMesh, elementTypes, { projection: true }));
+      plans.set(floor.id, makeFloorPlan(storey, root.children, boundsByMesh, elementTypes));
     }
     return plans.get(floor.id);
   }

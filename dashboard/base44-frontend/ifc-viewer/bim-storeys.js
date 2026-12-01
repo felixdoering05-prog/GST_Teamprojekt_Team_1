@@ -5,6 +5,7 @@ const datumName = /^(?:ok|uk|oberkante|unterkante)(?:[\s._-]|$)/i;
 const auxiliaryName = /^(?:attika|bedachung|flur|sanitär|treppenebene)(?:[\s._-]|$)/i;
 const storeyName = /^(?:\d+[ ._-]*)?(?:kg|ug|eg|og|dg|kellergeschoss|untergeschoss|erdgeschoss|obergeschoss|dachgeschoss)(?:\s+\d+)?$/i;
 export const isRoofStorey = (floor) => [floor.name, floor.longName].some(name => roofName.test(name?.trim() || ''));
+export const storeyLabel = (floor) => floor.name.replace(/^(\d+)\.\s*OG$/, '$1. OG');
 
 export function bimStoreys(storeys, roomBases, campus, { modelStoreys = storeys, includeReferenceLevels = false } = {}) {
   const campusWithRooms = campus && storeys.some(floor => roomBases.has(floor.id));
@@ -50,7 +51,7 @@ export function mountBimStoreys({ root, roomEffects, floors, renderer, fullBound
     const y = bounds.getCenter(center).y;
     return floors.findLast(floor => floor.base <= y + .36) || floors[0];
   }
-  const entries = [...root.children, ...roomEffects.children].map(mesh => {
+  const entries = [...root.children, ...(roomEffects?.children ?? [])].map(mesh => {
     const bounds = boundsByMesh.get(mesh) ?? new Box3().setFromObject(mesh);
     return { mesh, bounds, floor: floorFor(mesh, bounds) };
   });
