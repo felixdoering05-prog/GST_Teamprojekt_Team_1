@@ -53,7 +53,7 @@ const NAV_GROUPS = [
       { path: '/betrieb/technische-anlagen', label: 'Technische Anlagen', icon: Boxes, module: 'maintenance', hint: 'Anlagen und zugehörige Wartungen im Gebäude' },
       { path: '/betrieb/wartungen', label: 'Wartungen', icon: CalendarClock, module: 'maintenance', hint: 'Fälligkeiten, Bearbeitung und Wartungshistorie' },
       { path: '/meldungen', label: 'Meldungen', icon: BellRing, module: 'issues', hint: 'Gebäudemängel und Sensorwarnungen' },
-      { path: '/kalender', label: 'Kalender', icon: CalendarClock, module: 'schedule', hint: 'Gebäudebezogene Termine, Wartungen und Aufgaben koordinieren' },
+      { path: '/kalender', label: 'Kalender', icon: CalendarClock, module: 'schedule', supportsEmptyScope: true, hint: 'Gebäudebezogene Termine, Wartungen und Aufgaben koordinieren' },
     ],
   },
   {
@@ -68,15 +68,21 @@ const NAV_GROUPS = [
 
 const ADMIN_NAV = { path: '/verwaltung', label: 'Serververwaltung', icon: ShieldCheck, hint: 'Serverkapazität, API-Nutzung und Konten' };
 const ALL_NAV = [...NAV_GROUPS.flatMap((group) => group.items), ADMIN_NAV];
+const LEGACY_NAV_PATHS = new Map([
+  ['/issues', '/meldungen'],
+  ['/zeitplanung', '/kalender'],
+]);
+
+function canOpenNavItem(item, permissions) {
+  if (item.module === 'teamRights') return permissions.teamRights;
+  return !item.module || item.supportsEmptyScope || permissions[item.module] === 'read';
+}
 
 function NavItems({ onNavigate, isAdmin, permissions }) {
   return (
     <nav aria-label="Hauptnavigation" className="space-y-4 px-3">
       {NAV_GROUPS.map((group) => {
-        const items = group.items.filter(item => {
-          if (item.module === 'teamRights') return permissions.teamRights;
-          return !item.module || permissions[item.module] === 'read';
-        });
+        const items = group.items.filter(item => canOpenNavItem(item, permissions));
         if (group.label === 'Team & Einstellungen' && isAdmin) items.push(ADMIN_NAV);
         if (!items.length) return null;
 
@@ -217,7 +223,7 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const route = location.pathname.replace(/\/+$/, '') || '/';
-  const pathname = route === '/issues' ? '/meldungen' : route;
+  const pathname = LEGACY_NAV_PATHS.get(route) ?? route;
   const current = ALL_NAV.find(n => n.path === pathname || (!n.end && pathname.startsWith(n.path + '/'))) || ALL_NAV[0];
   const sectionPath = current.path;
   useEffect(() => {
@@ -338,8 +344,7 @@ export default function AppLayout() {
     ...resolved, team: activeTeam, groups, readable, can, permissions, choose,
     chooseBuilding: (id, options) => choose('building:' + id, options),
   };
-  const forbidden = current.module === 'teamRights' ? !permissions.teamRights
-    : current.module && permissions[current.module] === 'none';
+  const forbidden = !canOpenNavItem(current, permissions);
   const fallback = ALL_NAV.find(item => !item.module || permissions[item.module] === 'read');
   const workspaceKey = current.module
     ? [teamID, scope.value, ...scope.buildings.map(building => building.id)].join('/')
