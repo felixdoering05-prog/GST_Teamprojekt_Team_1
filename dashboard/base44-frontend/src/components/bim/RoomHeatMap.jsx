@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { floorLevel, matchHeatRooms, roomNumber } from '@/lib/roomHeat';
 import { drawRoomHeatField } from '@/lib/roomHeatField';
 import { readingStatus } from '@/lib/roomAlerts';
-import { ROOM_HEAT_STOPS, ROOM_NO_DATA } from '../../../ifc-viewer/room-heat-colors.js';
+import { ROOM_HEAT_STOPS, ROOM_NO_DATA, roomLabelInk } from '../../../ifc-viewer/room-heat-colors.js';
 import IFCModelFrame from './IFCModelFrame';
 import RoomHeatInspector from './RoomHeatInspector';
 
@@ -108,7 +108,7 @@ function FloorPlan({ plan, floorName, rooms, current, selectedID, onSelect }) {
             if (!code && !measured) return null;
             const selected = id === selectedID;
             return <div key={id} className="heatmap-room-label" data-selected={selected}
-              data-priority={selected ? 2 : Number(measured)}
+              data-ink={measured ? roomLabelInk(value) : undefined} data-priority={selected ? 2 : Number(measured)}
               style={{ left: `${(x - left) / width * 100}%`, top: `${(y - top) / height * 100}%` }}>
               {code && <span>{code}</span>}
               {measured && <span className="heatmap-room-value">{degrees.format(value)}°</span>}

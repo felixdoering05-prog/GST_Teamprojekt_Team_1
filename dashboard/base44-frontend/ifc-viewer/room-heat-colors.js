@@ -22,3 +22,15 @@ export function roomHeatColor(value) {
     return Math.round(a + (b - a) * mix).toString(16).padStart(2, '0');
   }).join('');
 }
+
+const channel = value => { const c = value / 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+const luminance = hex => [1, 3, 5].map(offset => channel(parseInt(hex.slice(offset, offset + 2), 16)))
+  .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+const contrast = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+export const ROOM_LABEL_DARK = '#16202b';
+
+/** Schriftfarbe für einen Wert, der direkt auf seiner Heat-Farbe steht: die mit dem höheren Kontrast. */
+export function roomLabelInk(value) {
+  const background = luminance(roomHeatColor(value));
+  return contrast(background, luminance(ROOM_LABEL_DARK)) >= contrast(background, 1) ? 'dark' : 'light';
+}
