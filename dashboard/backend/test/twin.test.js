@@ -183,6 +183,13 @@ test('dashboard summarizes older readings and does not expose another account’
  assert.ok(Date.parse(all.start)<=now-18*3600000&&Date.parse(all.start)%86400000===0);
  assert.equal(all.trend.length>=1&&all.trend.every(row=>Date.parse(row.t)%86400000===0),true);
  assert.equal((await ranged('30d')).step_hours,6);
+ // Vilisto (D21): Ältere Werte liegen nur im Archiv; der Verlauf liest sie mit, Werte in der Anzeige zählen nicht doppelt.
+ const vil=(hours,value,twin=null)=>db.query('INSERT INTO app_vilisto_samples(building_id,customer_id,thermostat_id,value,measured_at,twin_id) VALUES($1,1,7,$2,$3,$4)',[building.id,value,stamp(hours),twin]);
+ await vil(5*24,17.5);await vil(3,30,'shown-in-display');
+ const weekV=await ranged('7d');assert.ok(weekV.trend.some(row=>row.temperature===17.5));
+ assert.ok(!weekV.trend.some(row=>row.temperature===30));
+ assert.ok(!(await ranged('24h')).trend.some(row=>row.temperature===17.5));
+ assert.ok(Date.parse((await ranged('max')).start)<=now-5*24*3600000);
  for(const range of ['1y',7,null,'']) assert.equal((await action('Measurement','dashboard',{building_ids:[building_id],range})).status,400);
  const denied=await action('Measurement','dashboard',{building_ids:[building_id]},bob.token);
  assert.deepEqual(denied.body.trend,[]);
