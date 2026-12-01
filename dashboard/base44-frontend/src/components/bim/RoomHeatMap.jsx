@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Grid2X2, Layers, Maximize, Minus, Plus, RefreshCw, Snowflake, Sun, Thermometer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { floorLevel, matchHeatRooms, roomNumber } from '@/lib/roomHeat';
@@ -50,8 +50,34 @@ function FloorMetrics({ rooms, current, readingsReady, selectedID, onSelect }) {
 function FloorPlan({ plan, floorName, rooms, current, selectedID, onSelect }) {
   const [zoom, setZoom] = useState(1);
   const fieldCanvas = useRef(null);
-  const [, , width, height] = plan.viewBox;
+  const labelLayer = useRef(null);
+  const [left, top, width, height] = plan.viewBox;
   useEffect(() => { drawRoomHeatField(fieldCanvas.current, plan, current); }, [plan, current]);
+
+  useLayoutEffect(() => {
+    const layer = labelLayer.current;
+    const labels = [...layer.children].sort((a, b) => Number(b.dataset.priority) - Number(a.dataset.priority));
+    if (!labels.length) return;
+
+    function placeLabels() {
+      if (!layer.clientWidth) return;
+      const bounds = labels.map(label => label.getBoundingClientRect());
+      const placed = [];
+      labels.forEach((label, index) => {
+        const box = bounds[index];
+        const overlaps = placed.some(other => box.left < other.right + 2 && box.right + 2 > other.left
+          && box.top < other.bottom + 2 && box.bottom + 2 > other.top);
+        label.style.visibility = overlaps ? 'hidden' : '';
+        if (!overlaps) placed.push(box);
+      });
+    }
+
+    placeLabels();
+    const observer = new ResizeObserver(placeLabels);
+    observer.observe(layer);
+    labels.forEach(label => observer.observe(label));
+    return () => observer.disconnect();
+  }, [plan, rooms, current, selectedID]);
 
   return <div className="heatmap-plan">
     <div className="heatmap-plan-scroll" role="region" aria-label="Grundriss verschieben" tabIndex={zoom > 1 ? 0 : undefined}>
@@ -62,12 +88,8 @@ function FloorPlan({ plan, floorName, rooms, current, selectedID, onSelect }) {
           {plan.details && <path d={plan.details} className="heatmap-plan-detail" fill="none" vectorEffect="non-scaling-stroke" aria-hidden="true" />}
           {plan.rooms.map(room => {
             const label = rooms[room.id]?.label || room.number || `IFC-Raum ${room.id}`;
-            const code = rooms[room.id]?.planLabel;
             const value = current[room.id]?.value;
             const measured = Number.isFinite(value);
-            const [x, y] = room.label;
-            const [left, top, right, bottom] = room.bounds;
-            const showValue = measured && right - left > 3.2 && bottom - top > 2.5;
             return <g key={room.id} role="button" tabIndex={0} aria-pressed={selectedID === room.id}
               aria-label={`${label} · ${measured ? displayTemperature(value) : 'Kein aktueller Messwert'}`}
               onClick={() => onSelect(room.id)} onKeyDown={event => {
@@ -75,13 +97,24 @@ function FloorPlan({ plan, floorName, rooms, current, selectedID, onSelect }) {
               }} className="heatmap-room-shape">
               <path d={room.path} className="heatmap-room-hit" data-measured={measured} pointerEvents="all" />
               <path d={room.outline} fill="none" className="heatmap-room-outline" vectorEffect="non-scaling-stroke" pointerEvents="none" />
-              {code && <text x={x} y={showValue ? y - .38 : y} textAnchor="middle" dominantBaseline="central"
-                fontSize=".7" className="heatmap-room-label" pointerEvents="none">{code}</text>}
-              {showValue && <text x={x} y={code ? y + .5 : y} textAnchor="middle" dominantBaseline="central"
-                fontSize=".73" className="heatmap-room-label heatmap-room-value" pointerEvents="none">{degrees.format(value)}°</text>}
             </g>;
           })}
         </svg>
+        <div ref={labelLayer} className="heatmap-plan-labels" aria-hidden="true">
+          {plan.rooms.map(({ id, label: [x, y] }) => {
+            const code = rooms[id]?.planLabel;
+            const value = current[id]?.value;
+            const measured = Number.isFinite(value);
+            if (!code && !measured) return null;
+            const selected = id === selectedID;
+            return <div key={id} className="heatmap-room-label" data-selected={selected}
+              data-priority={selected ? 2 : Number(measured)}
+              style={{ left: `${(x - left) / width * 100}%`, top: `${(y - top) / height * 100}%` }}>
+              {code && <span>{code}</span>}
+              {measured && <span className="heatmap-room-value">{degrees.format(value)}°</span>}
+            </div>;
+          })}
+        </div>
       </div>
     </div>
     <div className="heatmap-zoom" role="group" aria-label="Grundriss zoomen">
