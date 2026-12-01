@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils';
 import { request, base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { canUseBuilding, clearBuildingParameters, linkedBuildingTeam, resolveBuildingScope } from '@/lib/buildingScope';
-import ProjectLogo from './ProjectLogo';
+import ProjectLogo, { NalaWordmark } from './ProjectLogo';
 
 const NAV_GROUPS = [
   {
@@ -136,12 +136,9 @@ function SidebarBody({ onNavigate, scope, activeTeam, teams, teamID, onTeam }) {
   return (
     <div className="shell-sidebar-body flex h-full flex-col">
       <div className={`flex px-5 pb-5 pt-6 ${activeTeam?.has_logo ? 'flex-col items-start gap-2' : 'items-center'}`}>
-        <div className="flex min-w-0 items-center gap-3">
-          <ProjectLogo className="h-10 w-10" />
-          <div className="min-w-0">
-            <p className="truncate font-heading text-sm font-semibold tracking-tight text-foreground">Nala Solutions</p>
-            <p className="mt-0.5 truncate text-[10px] text-muted-foreground">Hochschule Darmstadt</p>
-          </div>
+        <div className="min-w-0">
+          <NalaWordmark className="h-auto w-40 max-w-full" />
+          <p className="mt-2 truncate text-[10px] text-muted-foreground">Hochschule Darmstadt</p>
         </div>
         {activeTeam?.has_logo && <TeamLogo key={activeTeam.id} id={activeTeam.id} name={activeTeam.name} />}
       </div>

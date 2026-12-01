@@ -1,6 +1,6 @@
 import React from "react";
 import { LANGUAGES, rememberLanguage, storedLanguage } from "@/lib/i18n";
-import ProjectLogo from "./ProjectLogo";
+import { NalaWordmark } from "./ProjectLogo";
 
 // Vor der Anmeldung gilt die Sprache nur für diesen Browser.
 function LanguageSwitch() {
@@ -24,8 +24,7 @@ export default function AuthLayout({ title, subtitle, footer, children }) {
       <LanguageSwitch />
       <div className="w-full max-w-md">
         <div className="text-center mb-10">
-          <ProjectLogo className="mx-auto mb-4 h-16 w-16" />
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Nala Solutions</h1><p className="mt-2 text-lg font-semibold">{title}</p>
+          <h1><NalaWordmark className="mx-auto mb-4 h-auto w-64 max-w-full" /></h1><p className="mt-2 text-lg font-semibold">{title}</p>
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
         </div>
         <div className="bg-card rounded-2xl shadow-sm border border-border p-8">
