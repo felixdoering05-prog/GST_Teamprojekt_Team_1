@@ -1,7 +1,19 @@
+@font-face {
+  font-family: 'Heatmap Inter';
+  src: url('/projekt/schriften/Inter.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 .heatmap-page {
   --heatmap-selection: hsl(var(--accent));
   --heatmap-selection-detail: hsl(var(--accent) / .5);
   --heatmap-ink: hsl(var(--primary));
+}
+
+.heatmap-page :is(.tabular, .tabular-nums), .heatmap-room-label {
+  font-family: 'Heatmap Inter', var(--font-body);
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 
 [data-theme="dark"] .heatmap-page {
@@ -267,16 +279,30 @@
 .heatmap-room-shape:hover .heatmap-room-outline { stroke: hsl(var(--foreground) / .75); stroke-width: 1.6px; }
 .heatmap-room-shape:is(:focus-visible, [aria-pressed="true"]) .heatmap-room-outline { stroke: hsl(var(--foreground)); stroke-width: 2.6px; }
 
-.heatmap-room-label {
-  fill: #142b40;
-  stroke: #f9faf7;
-  stroke-width: .08px;
-  paint-order: stroke fill;
-  font-family: var(--font-mono);
-  font-weight: 650;
+.heatmap-plan-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
-.heatmap-room-value { font-weight: 800; }
+.heatmap-room-label {
+  position: absolute;
+  display: grid;
+  transform: translate(-50%, -50%);
+  padding: .12rem .26rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .3rem;
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  font-size: .75rem;
+  font-weight: 550;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.heatmap-room-label[data-selected="true"] { border-color: hsl(var(--ring)); }
+.heatmap-room-value { font-weight: 750; }
 
 .heatmap-unmeasured-swatch {
   width: .75rem;
