@@ -39,6 +39,8 @@ Nur Recherche und Dokumentation. Keine App-/Serveränderungen, keine Paketinstal
 
 ## Berichtsindex – neueste zuerst
 
+- [01.12.2026 09:11 · SwiftUI und Sensorzustände: keine neue Empfehlung](berichte/2026-12-01-0911.md)
+
 - [30.11.2026 23:24 · IFC und Serverbetrieb: keine neue Empfehlung](berichte/2026-11-30-2324.md)
 
 - [30.11.2026 09:04 · SwiftUI und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-11-30-0904.md)
