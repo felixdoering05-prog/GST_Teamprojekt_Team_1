@@ -27,6 +27,8 @@ Status: Entwurf → im Review → freigegeben. Die Vorlage wird nicht als Sitzun
 
 Diese Einträge dokumentieren Entwicklungsarbeit und zählen nicht als Teamtermine. Für den aktuellen Gesamtstand und die Reihenfolge der jüngsten Änderungen siehe [CHANGELOG](../../CHANGELOG.md). Ältere Berichte bleiben als damalige Arbeitsnachweise erhalten.
 
+- [01.12.2026 · Darstellung, Raumklima-Verlauf und Heat Map](2026-12-01-darstellung-raumklima-heatmap.md) – Dark-Mode-Kacheln, wählbare Schriftart, Verlauf mit Zeitraum-Auswahl, Heat-Map-Werte ohne Kasten (#323, #324, #327, #328). Kein Teamtermin.
+
 - [01.12.2026 · nala-Logos in App-Farben](2026-12-01-vincent-nala-logos.md) – vollständiges Logo und separates Gebäudesymbol in Oliv/Schwarz; Einbindung im Seitenkopf zur Prüfung per Pull Request vorbereitet.
 
 - [17.11.2026 · Landingpage im Webapp-Design](2026-11-17-vincent-landingpage-webapp-design.md) – Projektname „KI trifft Gebäude“, neues Layout und Browserprüfung.
