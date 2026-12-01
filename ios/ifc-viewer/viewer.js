@@ -7,6 +7,7 @@ import { mountSynchronization } from './sync.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { IfcAPI, IFCRELAGGREGATES, IFCBUILDINGSTOREY, IFCSPACE, IFCWALL, IFCWALLSTANDARDCASE, IFCWALLELEMENTEDCASE, IFCDOOR, IFCWINDOW, IFCROOF, IFCSLAB } from 'web-ifc';
+import { assignMissingStoreys, markTwins, storeyFor } from './room-plan.js';
 import { ElementAppearance } from './interactions.js';
 import { mountCommands } from './commands.js';
 import { createIssueMarkers } from './issue-markers.js';
@@ -65,7 +66,12 @@ async function open() {
   await api.Init(path => new URL(path, location.href).href, true);
   modelID = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true });
   if (modelID < 0 || !api.IsModelOpen(modelID)) throw new Error('Das IFC-Format wird nicht unterstützt oder die Datei ist beschädigt.');
-  if (roomsMode) { window.webkit?.messageHandlers?.ifcRooms?.postMessage(roomFootprints(api, modelID)); report('ready:rooms'); return; }
+  if (roomsMode) {
+    // web-ifc verschiebt das Modell zum zuerst gelesenen Bauteil. Erst wie die 3D-Ansicht lesen, sonst lägen
+    // Räume und gemeldete Mängel dort viele Meter daneben (siehe room-origin.test.js).
+    api.StreamAllMeshes(modelID, () => {});
+    window.webkit?.messageHandlers?.ifcRooms?.postMessage(roomFootprints(api, modelID)); report('ready:rooms'); return;
+  }
   scene = new THREE.Scene(); scene.background = new THREE.Color(previewMode?(darkPreview?'#132137':'#eaf1fa'):'#ffffff');
   scene.add(new THREE.HemisphereLight(0xffffff, 0x5d6b75, 2.1));
   const light = new THREE.DirectionalLight(0xffffff, 2); light.position.set(10, 20, 15); scene.add(light);
@@ -349,14 +355,13 @@ open().catch(fail);
 // same coordinates as the viewer before centring) with its storey and vertical extent. Nothing leaves the phone.
 function roomFootprints(api, modelID) {
   const label = value => (value && typeof value === 'object' && 'value' in value ? String(value.value ?? '') : String(value ?? '')).trim();
-  const storeyOf = new Map(), storeys = new Map();
+  const parents = new Map(), storeys = new Map(), elevations = new Map();
   const storeyIDs = api.GetLineIDsWithType(modelID, IFCBUILDINGSTOREY);
-  for (let i = 0; i < storeyIDs.size(); i++) { const id = storeyIDs.get(i); storeys.set(id, label(api.GetLine(modelID, id, false).Name) || `Geschoss ${i + 1}`); }
+  for (let i = 0; i < storeyIDs.size(); i++) { const id = storeyIDs.get(i); const line = api.GetLine(modelID, id, false), elevation = line.Elevation?.value; storeys.set(id, label(line.Name) || `Geschoss ${i + 1}`); if (Number.isFinite(elevation)) elevations.set(id, elevation); }
   const rels = api.GetLineIDsWithType(modelID, IFCRELAGGREGATES);
   for (let i = 0; i < rels.size(); i++) {
     const rel = api.GetLine(modelID, rels.get(i), false), parent = rel.RelatingObject?.value;
-    if (!storeys.has(parent)) continue;
-    for (const child of rel.RelatedObjects || []) storeyOf.set(child.value, parent);
+    for (const child of rel.RelatedObjects || []) if (parent) parents.set(child.value, parent);
   }
   const rooms = [], spaceIDs = api.GetLineIDsWithType(modelID, IFCSPACE);
   let budget = 400000;
@@ -382,9 +387,11 @@ function roomFootprints(api, modelID) {
     }
     if (!tris.length) continue;
     budget -= tris.length;
-    const storey = storeyOf.get(id);
-    rooms.push({ id, name: [label(line.Name), label(line.LongName)].filter(Boolean).join(' · ') || `Raum ${n + 1}`, storey: storeys.get(storey) || '', storey_id: storey || 0, min_y: Math.round(minY * 100) / 100, max_y: Math.round(maxY * 100) / 100, tris });
+    const storey = storeyFor(id, parents, storeys);
+    rooms.push({ id, number: label(line.Name), name: [label(line.Name), label(line.LongName)].filter(Boolean).join(' · ') || `Raum ${n + 1}`, storey: storeys.get(storey) || '', storey_id: storey || 0, min_y: Math.round(minY * 100) / 100, max_y: Math.round(maxY * 100) / 100, tris });
   }
+  assignMissingStoreys(rooms, storeys);
+  markTwins(rooms);
   // Walls (bottom faces) and doors (centre + width) for a readable plan; the app assigns them to floors by height.
   const walls = [], doors = [], r2 = x => Math.round(x * 100) / 100;
   let wallBudget = 600000;
@@ -419,5 +426,5 @@ function roomFootprints(api, modelID) {
       walls.push({ min_y: r2(minY), max_y: r2(maxY), tris });
     }
   }
-  return { rooms, walls, doors, storeys: [...storeys].map(([id, name]) => ({ id, name })), truncated: budget <= 0 || wallBudget <= 0 };
+  return { rooms, walls, doors, storeys: [...storeys].map(([id, name]) => ({ id, name, elevation: elevations.get(id) ?? null })), truncated: budget <= 0 || wallBudget <= 0 };
 }

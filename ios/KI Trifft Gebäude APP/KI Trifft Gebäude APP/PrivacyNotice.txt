@@ -22,7 +22,7 @@ Ist kein Live-Agent eingerichtet, steht ein Modus „Tippen statt Gespräch“ z
 Die App enthält für beide Modi keine Fremdbibliotheken.
 
 Raumerkennung „Wo bin ich?“ (Testfunktion)
-Für die Raumerkennung nutzt die App Kamera und, falls vorhanden, den LiDAR-Sensor über Apple ARKit. Kamerabilder, Tiefendaten und deine Position werden nur auf dem iPhone ausgewertet und weder gespeichert noch hochgeladen. Das gewählte IFC-Modell wird dafür vom Projektserver geladen; die Raumgrundrisse werden lokal berechnet. Angezeigte Raumklimawerte sind als Simulation gekennzeichnet und keine Messwerte.
+Für die Raumerkennung nutzt die App Kamera und, falls vorhanden, den LiDAR-Sensor über Apple ARKit. Kamerabilder, Tiefendaten und deine Position werden nur auf dem iPhone ausgewertet und weder gespeichert noch hochgeladen. Das gewählte IFC-Modell wird dafür vom Projektserver geladen; die Raumgrundrisse werden lokal berechnet. Raumnamen und die letzten Messwerte der Räume werden dafür vom Projektserver geladen, sofern dein Konto sie sehen darf. Deine Position wird dabei nicht übertragen. Es werden nur echte Messwerte angezeigt, veraltete sind gekennzeichnet.
 
 Raumscan beim Anlegen eines Gebäudes (Testfunktion)
 Mit Apple RoomPlan erfasst das iPhone per Kamera und LiDAR Wände, Türen, Fenster und Räume. Der Scan wird auf dem iPhone ausgewertet und daraus eine IFC-Datei erzeugt. Erst wenn du sie übernimmst, wird diese IFC-Datei wie ein Plan auf den Projektserver hochgeladen; Kamerabilder und Tiefendaten werden nicht gespeichert oder übertragen.

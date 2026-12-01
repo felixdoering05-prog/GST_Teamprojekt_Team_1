@@ -7,67 +7,6 @@ import Combine
 // IfcSpace footprints of a chosen IFC model with a two-point calibration. Camera frames and positions
 // are processed on the device only; nothing is uploaded.
 
-struct LocatorRoom: Decodable, Identifiable {
-    let id: Int
-    let name: String
-    let storey: String
-    let storey_id: Int
-    let min_y: Double
-    let max_y: Double
-    let tris: [Double]
-
-    func contains(_ p: CGPoint) -> Bool {
-        var i = 0
-        while i + 5 < tris.count {
-            if Self.inside(p, CGPoint(x: tris[i], y: tris[i + 1]), CGPoint(x: tris[i + 2], y: tris[i + 3]), CGPoint(x: tris[i + 4], y: tris[i + 5])) { return true }
-            i += 6
-        }
-        return false
-    }
-    var center: CGPoint {
-        var x = 0.0, y = 0.0, n = 0.0, i = 0
-        while i + 1 < tris.count { x += tris[i]; y += tris[i + 1]; n += 1; i += 2 }
-        return n > 0 ? CGPoint(x: x / n, y: y / n) : .zero
-    }
-    var shortName: String { name.count > 22 ? String(name.prefix(21)) + "…" : name }
-    private static func inside(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> Bool {
-        func s(_ p1: CGPoint, _ p2: CGPoint, _ p3: CGPoint) -> CGFloat { (p1.x - p3.x) * (p2.y - p3.y) - (p2.x - p3.x) * (p1.y - p3.y) }
-        let d1 = s(p, a, b), d2 = s(p, b, c), d3 = s(p, c, a)
-        let neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0
-        return !(neg && pos)
-    }
-}
-
-struct LocatorWall: Decodable { let min_y: Double; let max_y: Double; let tris: [Double] }
-struct LocatorDoor: Decodable { let x: Double; let z: Double; let w: Double; let min_y: Double; let max_y: Double
-    var point: CGPoint { CGPoint(x: x, y: z) }
-}
-
-struct LocatorModel: Decodable {
-    struct Storey: Decodable { let id: Int; let name: String }
-    let rooms: [LocatorRoom]
-    let walls: [LocatorWall]
-    let doors: [LocatorDoor]
-    let storeys: [Storey]
-    let truncated: Bool
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        rooms = try c.decode([LocatorRoom].self, forKey: .rooms)
-        walls = try c.decodeIfPresent([LocatorWall].self, forKey: .walls) ?? []
-        doors = try c.decodeIfPresent([LocatorDoor].self, forKey: .doors) ?? []
-        storeys = try c.decode([Storey].self, forKey: .storeys)
-        truncated = try c.decode(Bool.self, forKey: .truncated)
-    }
-    private enum CodingKeys: String, CodingKey { case rooms, walls, doors, storeys, truncated }
-
-    /// Storeys that actually contain rooms, ordered by floor height.
-    var floors: [(id: Int, name: String, base: Double)] {
-        Dictionary(grouping: rooms, by: \.storey_id)
-            .map { (id: $0.key, name: $0.value.first?.storey.isEmpty == false ? $0.value.first!.storey : "Ohne Geschoss", base: $0.value.map(\.min_y).min() ?? 0) }
-            .sorted { $0.base < $1.base }
-    }
-}
-
 /// Runs ARKit and publishes the device position (metres, AR world) and heading.
 @MainActor final class ARPositionTracker: NSObject, ObservableObject, ARSessionDelegate {
     let session = ARSession()
@@ -139,24 +78,6 @@ struct PlanCalibration {
     }
 }
 
-/// Simulated room climate for demos: a stable base per room plus a slow drift over time.
-/// Always presented with a "Simulation" label; these are not measurements.
-enum RoomClimateSim {
-    struct Values { let temperature: Double; let co2: Double; let humidity: Double }
-    private static func unit(_ id: Int, _ salt: Int) -> Double {
-        var h = UInt64(truncatingIfNeeded: id &* 2_654_435_761 &+ salt &* 40_503)
-        h ^= h >> 13; h = h &* 0x5bd1e995; h ^= h >> 15
-        return Double(h % 1000) / 1000
-    }
-    static func values(room id: Int, at date: Date = Date()) -> Values {
-        let t = date.timeIntervalSinceReferenceDate
-        let phase = unit(id, 9) * 2 * .pi
-        return Values(temperature: 20.5 + unit(id, 1) * 3 + 0.35 * sin(t / 90 + phase),
-                      co2: 450 + unit(id, 2) * 650 + 60 * sin(t / 70 + phase * 1.3),
-                      humidity: 38 + unit(id, 3) * 18 + 1.5 * sin(t / 110 + phase * 0.7))
-    }
-}
-
 struct RoomLocatorView: View {
     let building: Building
     @ObservedObject var account: AccountModel
@@ -165,6 +86,10 @@ struct RoomLocatorView: View {
     @State private var selectedModel: Int?
     @State private var modelURL: URL?
     @State private var plan: LocatorModel?
+    @State private var planRooms: [LocatorRoom] = []
+    @State private var planFloors: [(id: Int, name: String, base: Double)] = []
+    @State private var overlay: LocatorOverlay?
+    @State private var overlayFailed = false
     @State private var loading = false
     @State private var problem: String?
     @State private var floorID: Int?
@@ -179,7 +104,10 @@ struct RoomLocatorView: View {
     @State private var reportedNote: String?
     @Environment(\.scenePhase) private var scenePhase
 
-    private var floors: [(id: Int, name: String, base: Double)] { plan?.floors ?? [] }
+    private var floors: [(id: Int, name: String, base: Double)] { planFloors }
+    /// Ohne doppelte Räume, mit den auf dem Server gespeicherten Namen.
+    private var rooms: [LocatorRoom] { planRooms }
+    private func readings(_ room: LocatorRoom) -> [RoomReading] { overlay?.readings(for: room) ?? [] }
     private var arPoint: CGPoint? { tracker.position.map { CGPoint(x: Double($0.x), y: Double($0.z)) } }
     private var currentFloor: (id: Int, name: String, base: Double)? {
         guard let calibration, let y = tracker.position?.y else { return floors.first { $0.id == floorID } }
@@ -189,7 +117,7 @@ struct RoomLocatorView: View {
     private var modelPoint: CGPoint? { calibration.flatMap { c in arPoint.map { c.model($0) } } }
     private var currentRoom: LocatorRoom? {
         guard let p = modelPoint, let floor = currentFloor else { return nil }
-        return plan?.rooms.first { $0.storey_id == floor.id && $0.contains(p) }
+        return LocatorModel.room(at: p, floor: floor.id, base: floor.base, in: rooms)
     }
 
     var body: some View {
@@ -206,14 +134,30 @@ struct RoomLocatorView: View {
         .overlay { if let modelURL, plan == nil { IFCWebView(modelURL: modelURL, onRooms: receive).frame(width: 2, height: 2).opacity(0.01).allowsHitTesting(false) } }
         .fullScreenCover(isPresented: $showAR) {
             if let calibration {
-                RoomARExperience(tracker: tracker, calibration: calibration, rooms: plan?.rooms ?? [], floors: floors, currentFloorID: currentFloor?.id, currentRoom: currentRoom) { showAR = false }
+                RoomARExperience(tracker: tracker, calibration: calibration, rooms: rooms, overlay: overlay, floors: floors, currentFloorID: currentFloor?.id, currentRoom: currentRoom) { showAR = false }
             }
         }
         .sheet(isPresented: Binding(get: { reportHere != nil }, set: { if !$0 { reportHere = nil } })) {
             IssueReportSheet(building: building, account: account, location: reportHere) { issue in reportedNote = "„\(issue.title)“ gemeldet" }
         }
         .task { await loadModels() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { tracker.stop(); running = false } }
+        // Messwerte und Raumnamen laden und regelmäßig auffrischen, solange der Plan offen ist.
+        .task(id: plan == nil ? nil : selectedModel) {
+            guard plan != nil, let id = selectedModel else { return }
+            while !Task.isCancelled {
+                await loadReadings(id)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { tracker.stop(); running = false }
+            else if phase == .active, plan != nil, !running {
+                // Nach einer Pause beginnt ARKit von vorn. Die alte Ausrichtung würde falsche Räume zeigen.
+                if calibration != nil || pointA != nil { problem = tr("Die Ortung wurde unterbrochen. Bitte einmal neu ausrichten.") }
+                calibration = nil; pointA = nil; snapNote = nil; showAR = false
+                tracker.start(); running = true
+            }
+        }
         .onDisappear { tracker.stop(); if let modelURL { try? FileManager.default.removeItem(at: modelURL.deletingLastPathComponent()) } }
     }
 
@@ -261,11 +205,27 @@ struct RoomLocatorView: View {
         do {
             let value = try JSONDecoder().decode(LocatorModel.self, from: data)
             guard !value.rooms.isEmpty else { problem = "Im Modell wurden keine Räume (IfcSpace) mit Grundriss gefunden. Beim Revit-Export bitte Räume einschließen."; return }
-            plan = value; floorID = value.floors.first(where: { $0.base >= -0.5 })?.id ?? value.floors.first?.id
+            planRooms = value.mergedRooms; planFloors = value.floors
+            plan = value; floorID = value.defaultFloorID
             if let modelURL { try? FileManager.default.removeItem(at: modelURL.deletingLastPathComponent()) }
             modelURL = nil
             tracker.start(); running = true
+            #if DEBUG
+            if LiveClimatePreview.locatorEnabled {
+                tracker.position = LiveClimatePreview.locatorPosition(in: value)
+                calibration = LiveClimatePreview.locatorCalibration
+            }
+            #endif
         } catch { problem = "Die Räume konnten nicht gelesen werden." }
+    }
+
+    private func loadReadings(_ documentID: Int) async {
+        do {
+            let value: LocatorOverlay = try await account.request("documents/\(documentID)/sensor-overlay")
+            guard !Task.isCancelled, let plan else { return }
+            overlay = value; overlayFailed = false
+            planRooms = plan.mergedRooms.map { room in value.name(for: room).map(room.renamed) ?? room }
+        } catch { if !Task.isCancelled { overlayFailed = true } }
     }
 
     // MARK: Camera + plan
@@ -299,6 +259,9 @@ struct RoomLocatorView: View {
                 .frame(height: 420)
             Text(calibration == nil ? "Mit zwei Fingern zoomen und verschieben. Ein Tipp nahe einer Tür (orange) rastet in der Türmitte ein." : "Mit zwei Fingern zoomen und verschieben.")
                 .font(.caption2).foregroundStyle(.secondary)
+            if plan?.truncated == true {
+                Label("Das Modell ist sehr groß. Im Plan können Räume oder Wände fehlen.", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+            }
             if let snapNote { Label(snapNote, systemImage: "scope").font(.caption.weight(.semibold)).foregroundStyle(d21Accent) }
             if let calibration, abs(calibration.scaleCheck - 1) > 0.25 {
                 Label("Die gelaufene Strecke passt nicht zum Abstand im Plan (Faktor \(calibration.scaleCheck.formatted(.number.precision(.fractionLength(2))))). Bitte neu ausrichten und die Punkte genauer antippen.", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -308,7 +271,7 @@ struct RoomLocatorView: View {
 
     private var floorRooms: [LocatorRoom] {
         let id: Int? = currentFloor?.id ?? floorID
-        return (plan?.rooms ?? []).filter { $0.storey_id == id }
+        return rooms.filter { $0.isOn(floor: id, base: floorBase) }
     }
     private var floorBase: Double { (currentFloor ?? floors.first { $0.id == floorID })?.base ?? 0 }
     private var floorWalls: [LocatorWall] { let y = floorBase + 0.3; return (plan?.walls ?? []).filter { $0.min_y <= y && $0.max_y >= y } }
@@ -342,6 +305,12 @@ struct RoomLocatorView: View {
 
     // MARK: Room data
 
+    /// Raum-IDs gelten nur innerhalb eines Modells. Doppelte Räume zählen als ein Raum.
+    private func belongs(to room: LocatorRoom, space: Int?, document: Int?) -> Bool {
+        guard let space, document == nil || document == selectedModel else { return false }
+        return room.spaceIDs.contains(space)
+    }
+
     private var roomCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
@@ -353,7 +322,7 @@ struct RoomLocatorView: View {
                 }
             }
             Button { showAR = true } label: {
-                Label("AR-Ansicht · Simulation", systemImage: "arkit").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+                Label("AR-Ansicht", systemImage: "arkit").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
             }.buttonStyle(.borderedProminent).tint(.indigo)
             if let point = modelPoint, let document = selectedModel {
                 Button {
@@ -364,41 +333,53 @@ struct RoomLocatorView: View {
                 if let reportedNote { Label(reportedNote, systemImage: "checkmark.circle.fill").font(.caption.weight(.semibold)).foregroundStyle(.green) }
             }
             if let room = currentRoom {
-                let roomLamps = lamps.filter { $0.location?.space_id == room.id }
-                let roomDevices = devices.filter { $0.space_id == room.id }
+                let roomLamps = lamps.filter { belongs(to: room, space: $0.location?.space_id, document: $0.location?.document_id) }
+                let roomDevices = devices.filter { belongs(to: room, space: $0.space_id, document: $0.document_id) }
                 if roomLamps.isEmpty && roomDevices.isEmpty {
                     Text("Diesem Raum sind noch keine Geräte zugeordnet. Unter Geräte → „Gebäude & Raum“ kannst du Lampen diesem IFC-Raum zuordnen.").font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(roomLamps) { lamp in ConnectedLampCard(lamp: lamp, account: account, assign: {}, changed: { lamps = (try? await account.request("buildings/\(building.id)/lamps")) ?? lamps }) }
                 ForEach(roomDevices) { device in Label(device.name + " · " + device.kind.title, systemImage: device.kind.symbol).font(.subheadline) }
-                SimulatedRoomValues(room: room)
+                RoomReadingTiles(readings: readings(room), loading: overlay == nil && !overlayFailed, failed: overlayFailed)
             }
         }.padding(16).d21Card(cornerRadius: 22)
     }
 }
 
-/// Clearly labelled simulated room climate (see RoomClimateSim).
-private struct SimulatedRoomValues: View {
-    let room: LocatorRoom
+/// Letzte Messwerte des Raums mit Messzeit. Fehlende Werte werden nicht ersetzt.
+private struct RoomReadingTiles: View {
+    let readings: [RoomReading]
+    let loading: Bool
+    let failed: Bool
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 5)) { context in
-            let v = RoomClimateSim.values(room: room.id, at: context.date)
-            VStack(alignment: .leading, spacing: 10) {
-                Label("Simulation · keine Messwerte", systemImage: "testtube.2").font(.caption.weight(.bold)).foregroundStyle(.orange)
-                HStack(spacing: 10) {
-                    tile("thermometer.medium", v.temperature.formatted(.number.precision(.fractionLength(1))) + " °C", "Temperatur")
-                    tile("aqi.medium", Int(v.co2).formatted() + " ppm", "CO₂")
-                    tile("humidity", Int(v.humidity).formatted() + " %", "Feuchte")
+        VStack(alignment: .leading, spacing: 10) {
+            if failed {
+                Label(readings.isEmpty ? "Die Messwerte konnten nicht geladen werden." : "Keine Verbindung. Angezeigt werden die zuletzt geladenen Werte.", systemImage: "wifi.exclamationmark").font(.caption).foregroundStyle(.orange)
+            }
+            if loading { ProgressView("Messwerte werden geladen …").font(.footnote) }
+            else if readings.isEmpty {
+                if !failed { Label("Für diesen Raum liegt noch kein Messwert vor.", systemImage: "sensor").font(.footnote).foregroundStyle(.secondary) }
+            } else {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10, alignment: .top)], alignment: .leading, spacing: 10) {
+                        ForEach(readings) { tile($0, now: context.date) }
+                    }
                 }
             }
         }
     }
-    private func tile(_ symbol: String, _ text: String, _ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: symbol).foregroundStyle(d21Accent)
-            Text(text).font(.subheadline.weight(.bold)).monospacedDigit().contentTransition(.numericText())
-            Text(title).font(.caption2).foregroundStyle(.secondary)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    private func tile(_ reading: RoomReading, now: Date) -> some View {
+        let stale = reading.isStale(at: now)
+        return VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: reading.metric.symbol).foregroundStyle(stale ? Color.secondary : d21Accent)
+            Text(climateText(reading.value, reading.metric)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(stale ? .secondary : .primary)
+            Text(LocalizedStringKey(reading.metric.title)).font(.caption2).foregroundStyle(.secondary)
+            if let date = reading.date { Text(date.formatted(.relative(presentation: .named))).font(.caption2).foregroundStyle(.secondary) }
+            if stale { Label("Veraltet", systemImage: "clock.badge.exclamationmark").font(.caption2.weight(.semibold)).foregroundStyle(.orange) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+        .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -430,8 +411,11 @@ struct FloorPlanView: View {
         var path = Path(); var i = 0
         while i + 5 < t.count {
             path.move(to: map(CGPoint(x: t[i], y: t[i + 1])))
-            path.addLine(to: map(CGPoint(x: t[i + 2], y: t[i + 3])))
-            path.addLine(to: map(CGPoint(x: t[i + 4], y: t[i + 5])))
+            // Boden und Decke laufen gegenläufig und würden sich beim Füllen aufheben. Deshalb alle gleich herum.
+            let b = CGPoint(x: t[i + 2], y: t[i + 3]), c = CGPoint(x: t[i + 4], y: t[i + 5])
+            let reversed = (b.x - t[i]) * (c.y - t[i + 1]) - (c.x - t[i]) * (b.y - t[i + 1]) < 0
+            path.addLine(to: map(reversed ? c : b))
+            path.addLine(to: map(reversed ? b : c))
             path.closeSubpath(); i += 6
         }
         return path

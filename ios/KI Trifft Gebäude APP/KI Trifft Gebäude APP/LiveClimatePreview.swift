@@ -1,9 +1,22 @@
 #if DEBUG
+import CoreGraphics
 import Foundation
+import simd
 
 /// Lokale Testdaten: vier Geschosse, 80 Räume, 171 Thermostate und ein passendes IFC-Modell (`-D21ClimatePreview`).
 enum LiveClimatePreview {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("-D21ClimatePreview") }
+    /// Feste Position in „Wo bin ich?“ (`-D21LocatorPreview`), weil der Simulator kein ARKit hat.
+    /// `-D21LocatorRoom <0–79>` wählt den Raum. Raum 3 ist im Modell doppelt, Raum 5 hat keine Sensoren.
+    static var locatorEnabled: Bool { enabled && ProcessInfo.processInfo.arguments.contains("-D21LocatorPreview") }
+    private static var locatorRoom: Int { min(79, max(0, UserDefaults.standard.object(forKey: "D21LocatorRoom") == nil ? 3 : UserDefaults.standard.integer(forKey: "D21LocatorRoom"))) }
+    static func locatorPosition(in model: LocatorModel) -> SIMD3<Float>? {
+        guard let room = model.rooms.first(where: { $0.id == 1000 + locatorRoom * 10 }) else { return nil }
+        return SIMD3(Float(room.center.x), Float(room.min_y) + 1.3, Float(room.center.y))
+    }
+    static var locatorCalibration: PlanCalibration {
+        PlanCalibration(arA: .zero, modelA: .zero, arB: CGPoint(x: 5, y: 0), modelB: CGPoint(x: 5, y: 0), arFloorY: 1.3, floorBase: 0)
+    }
     private static let floors = ["Erdgeschoss", "1. Obergeschoss", "2. Obergeschoss", "3. Obergeschoss"]
     private static let names = ["Sekretariat", "Labor Energieversorgung", "Büro", "Seminarraum", "Besprechung", "WC-H", "Hörsaal", "Werkstatt", "PC-Pool", "Teeküche"]
     private struct Room { let index: Int; var id: String { "c-\(index)" }; var code: String { "\(index / 20).\(String(format: "%02d", index % 20 + 1))" } }
@@ -57,8 +70,16 @@ enum LiveClimatePreview {
             return ["series": ["temperature": points(21.6, 1.8), "co2": points(700, 180)]]
         }
         if url.path.hasSuffix("/sensor-overlay") {
-            return ["document_id": 2001, "generated_at": iso(now), "rooms": rooms.map { room -> [String: Any] in
+            return ["document_id": 2001, "generated_at": iso(now), "room_names": [["space_id": 1030, "room": "Seminarraum Nala", "room_id": "c-3"]],
+                    "rooms": rooms.filter { !locatorEnabled || $0.index != 5 }.map { room -> [String: Any] in
                 let i = room.index, time = iso(now.addingTimeInterval(-age(i)))
+                // Der Sensor von Raum 3 hängt am doppelten Raum.
+                if locatorEnabled, i == 3 {
+                    return ["space_id": 9000, "room": names[3], "room_id": room.id, "device_id": "", "source": "mixed", "hardware": "sensor", "updated_at": time, "stale": false,
+                            "values": [["metric": "temperature", "label": "Temperatur", "value": 22.4, "unit": "°C", "measured_at": time, "source": "real", "provider": "vilisto", "sensor_id": "s1"],
+                                       ["metric": "co2", "label": "CO₂", "value": 1180, "unit": "ppm", "measured_at": iso(now.addingTimeInterval(-7200)), "source": "real"],
+                                       ["metric": "humidity", "label": "Luftfeuchte", "value": 41, "unit": "%", "measured_at": time, "source": "demo", "sensor_id": "s2"]]]
+                }
                 return ["space_id": 1000 + i * 10, "room": names[i % 10], "room_id": room.id, "device_id": "", "source": "real", "hardware": "sensor", "updated_at": time, "stale": age(i) > 7200,
                         "values": [["metric": "temperature", "label": "Temperatur", "value": temperature(i), "unit": "°C", "measured_at": time]]]
             }]
@@ -98,6 +119,17 @@ enum LiveClimatePreview {
             #\(n)=IFCSPACE('5YvctVUKr0kugbFTf53\(String(format: "%03d", i))',$,'\(room.code)',$,$,#\(n + 3),#\(n + 7),'Raum',.ELEMENT.,.INTERNAL.,$);
 
             """
+        }
+        if locatorEnabled {
+            // Vier Geschosse. Raum 0 liegt in einem Bereich (verschachtelt), Raum 1 hat kein Geschoss, Raum 3 ist doppelt.
+            for floor in 0..<4 {
+                let ids = rooms.filter { $0.index / 20 == floor && $0.index > 1 }.map { "#\(1000 + $0.index * 10)" } + (floor == 0 ? ["#9000", "#9010"] : [])
+                extra += "#\(9100 + floor)=IFCBUILDINGSTOREY('6YvctVUKr0kugbFTf53O9\(floor)',$,'\(["Erdgeschoss", "1. OG", "2. OG", "3. OG"][floor])',$,$,$,$,$,.ELEMENT.,\(Double(floor) * 3.5));\n"
+                extra += "#\(9110 + floor)=IFCRELAGGREGATES('7YvctVUKr0kugbFTf53O9\(floor)',$,$,$,#\(9100 + floor),(\(ids.joined(separator: ","))));\n"
+            }
+            extra += "#9000=IFCSPACE('8YvctVUKr0kugbFTf53O90',$,'0.04',$,$,#1033,#1037,'Raum',.ELEMENT.,.INTERNAL.,$);\n"
+            extra += "#9010=IFCSPACE('8YvctVUKr0kugbFTf53O91',$,'Bereich',$,$,$,$,$,.ELEMENT.,.INTERNAL.,$);\n"
+            extra += "#9120=IFCRELAGGREGATES('7YvctVUKr0kugbFTf53O9A',$,$,$,#9010,(#1000));\n"
         }
         text = text.replacingOccurrences(of: "ENDSEC;\nEND-ISO", with: extra + "ENDSEC;\nEND-ISO")
         lines = Data(text.utf8)

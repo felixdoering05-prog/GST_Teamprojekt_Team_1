@@ -1,5 +1,14 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – iPhone: „Wo bin ich?“ mit echten Messwerten, neues nala-Logo
+
+- „Wo bin ich?“ und die AR-Ansicht zeigen nur noch **echte Messwerte** mit Messzeit. Simulation und Testwerte sind entfernt. Räume ohne Werte zeigen „Kein Messwert“, veraltete Werte sind gekennzeichnet (Grenzen wie in „Raumklima live“).
+- Doppelte, deckungsgleiche Räume zählen als ein Raum, mit den Werten, Lampen und Geräten beider Räume. Lampen und Geräte werden nur beim passenden IFC-Modell angezeigt. Geänderte Raumnamen werden übernommen, die Raumnummer bleibt sichtbar.
+- Räume in Bereichen und Räume ohne Geschoss werden besser zugeordnet. Bei überlappenden Räumen gilt der kleinste. Das vorausgewählte Geschoss richtet sich nach der IFC-Höhe.
+- Behoben: Räume waren im Plan nicht eingefärbt. Mängel aus „Wo bin ich?“ konnten in der 3D-Ansicht versetzt liegen, weil beide einen anderen Nullpunkt nutzten. Bereits gespeicherte Mängel bleiben unverändert.
+- Nach einer Pause im Hintergrund fordert die App zum neuen Ausrichten auf. Bei gekürzten Plänen erscheint ein Hinweis.
+- App-Icon, Startbildschirm und Willkommensseite zeigen das neue nala-Logo.
+
 ## 1. Dezember 2026 – Raumkarte zeigt Status trotz fehlender Messgröße
 
 - Raumkarten unter „Deine Räume“ zeigten „Keine Daten“, sobald eine der drei Messgrößen fehlte, etwa bei einem ESP32 ohne CO₂-Sensor, obwohl Temperatur und Luftfeuchte vorlagen. Der Status bewertet jetzt nur vorhandene Werte, wie die Kennzahl „Räume im Sollbereich“. „Keine Daten“ erscheint nur noch, wenn gar kein Wert vorliegt.
