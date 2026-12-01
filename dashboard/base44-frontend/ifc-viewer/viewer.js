@@ -20,7 +20,7 @@ import footprint from './d21-footprint.json';
 import { mountCampusOnly } from './campus-only.js';
 import { mountHeatLayer } from './heat-layer.js';
 import { mountRoomHeatView } from './room-heat-view.js';
-import { bimStoreys, mountBimStoreys } from './bim-storeys.js';
+import { bimStoreys, mountBimStoreys, storeyLabel } from './bim-storeys.js';
 import { mountBimFloorPlan } from './bim-floor-plan.js';
 import { bimSurface, mountBimCamera, studioGround } from './bim-stage.js';
 import { ifcAngle, mapLocation } from './map-location.js';
@@ -361,9 +361,21 @@ async function open() {
       else floorBounds.get(floorID).expandByObject(mesh);
     }
   }
-  const storeys = spatial.storeys.filter(floor => floorBounds.has(floor.id)).map(floor => ({
+  const modelStoreys = spatial.storeys.filter(floor => floorBounds.has(floor.id)).map(floor => ({
     ...floor, base: floorBounds.get(floor.id).min.y, top: floorBounds.get(floor.id).max.y,
   }));
+  const spaceIDs = api.GetLineIDsWithType(modelID, IFCSPACE);
+  const roomBases = new Map();
+  if (isHeat) {
+    // The heat modes use the existing model elevations and IFC room assignments for the menu.
+    for (let index = 0; index < spaceIDs.size(); index++) {
+      const id = spatial.assignments.get(spaceIDs.get(index));
+      if (id !== undefined && !roomBases.has(id)) roomBases.set(id, []);
+    }
+  }
+  const storeys = isHeat ? bimStoreys(modelStoreys, roomBases, isCampus, { modelStoreys: spatial.storeys }) : modelStoreys;
+  const menuStoreys = isBim ? [] : isHeat ? storeys : [...storeys].reverse();
+  const floorName = isHeat || isBim ? storeyLabel : floor => floor.name;
   for (const floor of isBim ? [] : storeys) {
     for (const mesh of root.children) {
       if (mesh.userData.storey !== floor.id || !['slabs', 'roofs'].includes(elementTypes.get(mesh.userData.expressID))) continue;
@@ -413,7 +425,7 @@ async function open() {
   const subtitle = document.createElement('small'); subtitle.textContent = isCampus ? 'Original-IFC · Lage nach h_da' : isExample ? 'Stilvorschau · keine D21-Geometrie' : `${meshes} Geometrien · ${storeys.length} Geschosse`;
   titleText.append(title, subtitle); titleLabel.append(marker, titleText); labelHost.append(titleLabel);
   const floorLabels = (isBim ? [] : storeys).map(floor => {
-    const label = document.createElement('div'); label.className = 'model-label floor-label'; label.textContent = floor.name; labelHost.append(label); return label;
+    const label = document.createElement('div'); label.className = 'model-label floor-label'; label.textContent = floorName(floor); labelHost.append(label); return label;
   });
   const placeLabel = (label, point) => {
     point.project(camera);
@@ -454,8 +466,8 @@ async function open() {
     render();
   }
   const floorList = document.querySelector('#floor-list');
-  (isBim ? [] : [...storeys].reverse()).forEach(floor => {
-    const button = document.createElement('button'); button.textContent = floor.name; button.dataset.floor = String(floor.id); button.setAttribute('aria-pressed', 'false');
+  menuStoreys.forEach(floor => {
+    const button = document.createElement('button'); button.textContent = floorName(floor); button.dataset.floor = String(floor.id); button.setAttribute('aria-pressed', 'false');
     button.onclick = () => { selectedFloor = floor.id; if (separatedFloor !== null) separatedFloor = floor.id; heatLayer?.select(undefined); appearance.select(undefined); panel.hidden = true; refreshView(); };
     floorList.append(button);
   });
@@ -578,7 +590,8 @@ async function open() {
   renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
   window.addEventListener('pagehide', cancelHold, { once: true });
   if (isRoomHeat) {
-    roomHeatView = mountRoomHeatView({ api, modelID, scene, root, spatial, storeys, elementTypes, renderer, campus: isCampus, fit, render });
+    roomHeatView = mountRoomHeatView({ api, modelID, scene, root, spatial, storeys, elementTypes, renderer, campus: isCampus,
+      fullBounds: centeredBounds, motion, fit, render });
     buttons.forEach(button => button.disabled = false);
     status.hidden = true;
     render();
@@ -603,14 +616,12 @@ async function open() {
   document.querySelector('#model-mode').onclick = () => mode(false);
   document.querySelector('#home-mode').onclick = () => mode(true);
   roomEffects = new THREE.Group(); scene.add(roomEffects);
-  const roomBases = new Map();
   const roomFloorBounds = new Map();
   if (isBim) {
     roomEffects.position.copy(root.position);
     roomEffects.rotation.copy(root.rotation);
     roomEffects.updateMatrixWorld(true);
   }
-  const spaceIDs = api.GetLineIDsWithType(modelID, IFCSPACE);
   const heatRoomSpaces = [];
   let roomVertices = 0, roomMeshes = 0;
   const sensorAnchors = new Map(); // IfcSpace-ID → Raummitte (Koordinaten der Raumgruppe) und Raumvolumen für Messwert-Popups
@@ -660,7 +671,7 @@ async function open() {
       const roomName = /^\d+(?:[.-]\d+)*$/.test(code) ? `Raum ${code}` : code || `IFC-Raum #${id}`;
       roomsByID.set(id, { name: roomName, aliases: names, globalId: text(line.GlobalId), meshes });
     }
-    heatRoomSpaces.push({ globalId: text(line.GlobalId), name: label.textContent, storeyID: spatial.assignments.get(id), floorIndex: storeys.findIndex(floor => floor.id === spatial.assignments.get(id)), floorCount: storeys.length, meshes: heatMeshes });
+    heatRoomSpaces.push({ globalId: text(line.GlobalId), name: label.textContent, storeyID: floorID, floorIndex: modelStoreys.findIndex(floor => floor.id === floorID), floorCount: modelStoreys.length, meshes: heatMeshes });
     const toggle = document.createElement('button');
     toggle.type = 'button'; toggle.setAttribute('role', 'switch'); toggle.setAttribute('aria-checked', 'false');
     toggle.setAttribute('aria-label', `Licht simulieren: ${label.textContent}`);
@@ -746,7 +757,6 @@ async function open() {
     const fitButton = document.querySelector('#fit');
     const activeView = document.querySelector('#bim-active-view');
     const full = floorSelect.options[0];
-    const floorName = floor => floor.name.replace(/^(\d+)\.\s*OG$/, '$1. OG');
     for (const floor of floors) {
       floorSelect.add(new Option(floorName(floor), String(floor.id)));
     }

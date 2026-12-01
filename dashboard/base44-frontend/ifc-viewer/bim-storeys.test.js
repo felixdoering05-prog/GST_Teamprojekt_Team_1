@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Box3, BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { bimStoreys, mountBimStoreys, storeySlice } from './bim-storeys.js';
+import { makeFloorPlan } from './room-floor-geometry.js';
 
 test('campus storeys use the room floor datum and exclude IFC reference levels', () => {
   const storeys = [
@@ -52,6 +53,25 @@ test('the roof also caps storeys when only geometry supplies their heights', () 
     { id: 3, name: 'Upper service level', base: 11, top: 11.4 },
   ];
   assert.deepEqual(bimStoreys(floors, new Map(), false).map(floor => floor.id), [1, 2]);
+});
+
+test('a roof without rooms still has a plan of its own geometry', () => {
+  const floor = { id: 2, name: 'A-90', longName: 'Roof Level', base: 6, cut: 7, rooms: [] };
+  const geometry = new BoxGeometry(10, .2, 8);
+  const material = new MeshBasicMaterial();
+  const roof = new Mesh(geometry, material);
+  roof.userData.storey = floor.id;
+  roof.position.y = 6;
+  const upper = new Mesh(geometry, material);
+  upper.userData.storey = 3;
+  upper.position.set(15, 7, 0);
+  for (const mesh of [roof, upper]) mesh.updateMatrixWorld(true);
+
+  const plan = makeFloorPlan(floor, [roof, upper], new Map(), new Map());
+  assert.deepEqual(plan.viewBox, [-6, -5, 12, 10]);
+  assert.ok(plan.details.length > 0);
+  assert.deepEqual(plan.rooms, []);
+  geometry.dispose(); material.dispose();
 });
 
 test('a storey cut hides the other levels while preserving local and shared element visibility', () => {

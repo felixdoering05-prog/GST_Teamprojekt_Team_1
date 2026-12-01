@@ -1,22 +1,18 @@
-import { Box3, DoubleSide, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, Plane, Vector3 } from 'three';
+import { Box3, DoubleSide, EdgesGeometry, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { bimStoreys, mountBimStoreys, storeyLabel, storeySlice } from './bim-storeys.js';
 import { makeFloorPlan, readRoomFootprints, roomOverlayGeometry } from './room-floor-geometry.js';
 import { ROOM_NO_DATA, roomHeatColor } from './room-heat-colors.js';
 
-export function mountRoomHeatView({ api, modelID, scene, root, spatial, storeys, elementTypes, renderer, campus, fit, render }) {
+export function mountRoomHeatView({ api, modelID, scene, root, spatial, storeys, elementTypes, renderer, campus, fullBounds, motion, fit, render }) {
   const roomsByFloor = readRoomFootprints(api, modelID, spatial, root.matrixWorld);
-  const geometryByFloor = new Map(storeys.map(floor => [floor.id, floor]));
-  const floors = spatial.storeys.filter(floor => roomsByFloor.has(floor.id) || (!campus && geometryByFloor.has(floor.id))).map(floor => {
-    const rooms = roomsByFloor.get(floor.id) || [];
-    const bases = rooms.map(room => room.base).sort((a, b) => a - b);
-    const geometry = geometryByFloor.get(floor.id);
-    return { id: floor.id, name: floor.name, rooms, base: bases[Math.floor(bases.length / 2)] ?? geometry.base, top: geometry?.top ?? Infinity };
-  }).sort((a, b) => a.base - b.base);
-  for (const [index, floor] of floors.entries()) {
-    const next = floors.slice(index + 1).find(item => item.base > floor.base + .3);
-    floor.cut = Math.max(floor.base + .12, Math.min(floor.base + 1.65, floor.top, (next?.base ?? Infinity) - .08));
-  }
-
+  const roomBases = new Map([...roomsByFloor].map(([id, rooms]) => [id, rooms.map(room => room.base)]));
+  const geometryIDs = new Set(storeys.map(floor => floor.id));
+  const roomOnlyStoreys = spatial.storeys.filter(floor => roomBases.has(floor.id) && !geometryIDs.has(floor.id))
+    .map(floor => ({ ...floor, base: Math.min(...roomBases.get(floor.id)), top: Infinity }));
+  const floors = bimStoreys([...storeys, ...roomOnlyStoreys], roomBases, campus, { modelStoreys: spatial.storeys })
+    .map(floor => ({ ...floor, rooms: roomsByFloor.get(floor.id) ?? [] }));
   const boundsByMesh = new Map(root.children.map(mesh => [mesh, new Box3().setFromObject(mesh)]));
+  const floorView = mountBimStoreys({ root, floors, renderer, fullBounds, boundsByMesh, render, motion });
   const overlays = new Group();
   scene.add(overlays);
   const material = new MeshBasicMaterial({ color: ROOM_NO_DATA, side: DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 });
@@ -45,30 +41,28 @@ export function mountRoomHeatView({ api, modelID, scene, root, spatial, storeys,
   function showFloor(floor) {
     activeFloor = floor;
     clearOverlays();
-    const bottom = floor.base - .32;
-    const bounds = new Box3();
-    renderer.clippingPlanes = [
-      new Plane(new Vector3(0, 1, 0), -bottom),
-      new Plane(new Vector3(0, -1, 0), floor.cut),
-    ];
-    for (const [mesh, box] of boundsByMesh) {
-      mesh.visible = box.min.y <= floor.cut && box.max.y >= bottom;
-      if (mesh.visible) bounds.union(box);
-    }
+    selection.visible = false;
+    floorView.setView(floor, false);
     for (const room of floor.rooms) {
       const overlay = new Mesh(roomOverlayGeometry(room), material.clone());
       overlay.userData.roomID = room.id;
       overlays.add(overlay);
     }
-    if (!cachedPlans.has(floor.id)) cachedPlans.set(floor.id, makeFloorPlan(floor, root.children, boundsByMesh, elementTypes));
-    const plan = cachedPlans.get(floor.id);
-    if (plan) {
-      const [x, z, width, depth] = plan.viewBox;
-      bounds.min.set(x, bottom, z);
-      bounds.max.set(x + width, floor.cut, z + depth);
+    if (!cachedPlans.has(floor.id)) {
+      const storey = { ...floor, cut: storeySlice(floors, floor).top };
+      cachedPlans.set(floor.id, makeFloorPlan(storey, root.children, boundsByMesh, elementTypes));
     }
-    if (!bounds.isEmpty()) fit(false, bounds);
-    send('d21-room-heat-plan', { floorId: floor.id, plan });
+    fitFloor(false);
+    send('d21-room-heat-plan', { floorId: floor.id, plan: cachedPlans.get(floor.id) });
+  }
+
+  function fitFloor(top) {
+    if (!activeFloor) return fit(top);
+    const plan = cachedPlans.get(activeFloor.id);
+    if (!plan) return fit(top, floorView.bounds());
+    const [x, z, width, depth] = plan.viewBox;
+    const slice = storeySlice(floors, activeFloor);
+    fit(top, new Box3(new Vector3(x, slice.bottom, z), new Vector3(x + width, slice.top, z + depth)));
   }
 
   function receive(event) {
@@ -96,18 +90,12 @@ export function mountRoomHeatView({ api, modelID, scene, root, spatial, storeys,
 
   window.addEventListener('message', receive);
   send('d21-room-heat-floors', {
-    floors: floors.map(({ id, name, rooms }) => ({
-      id, name, rooms: rooms.map(({ id, number, globalIds }) => ({ id, number, globalIds })),
+    floors: floors.map(floor => ({
+      id: floor.id, name: storeyLabel(floor), rooms: floor.rooms.map(({ id, number, globalIds }) => ({ id, number, globalIds })),
     })),
   });
   return {
-    fit(top) {
-      if (!activeFloor) return fit(top);
-      const plan = cachedPlans.get(activeFloor.id);
-      if (!plan) return fit(top);
-      const [x, z, width, depth] = plan.viewBox;
-      fit(top, new Box3(new Vector3(x, activeFloor.base, z), new Vector3(x + width, activeFloor.cut, z + depth)));
-    },
+    fit: fitFloor,
     pick(ray) {
       const room = ray.intersectObjects(overlays.children, false)[0]?.object.userData.roomID;
       if (room === undefined || !activeFloor) return;

@@ -1,5 +1,6 @@
 import { Box3, BufferAttribute, BufferGeometry, EdgesGeometry, Matrix4, Vector3 } from 'three';
 import { IFCSPACE } from 'web-ifc';
+import { isRoofStorey } from './bim-storeys.js';
 
 const EPSILON = .003;
 const round = value => Math.round(value * 1000) / 1000;
@@ -152,7 +153,7 @@ function projectOutline(mesh, edges) {
   outline.dispose();
 }
 
-export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes, { projection = false } = {}) {
+function drawFloorPlan(floor, meshes, boundsByMesh, elementTypes, projection) {
   const edges = new Map();
   const details = new Map();
   const bounds = new Box3();
@@ -192,4 +193,10 @@ export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes, { proje
     details: edgePath(details),
     rooms: floor.rooms.map(room => room.plan),
   };
+}
+
+export function makeFloorPlan(floor, meshes, boundsByMesh, elementTypes) {
+  if (isRoofStorey(floor)) return drawFloorPlan(floor, meshes, boundsByMesh, elementTypes, true);
+  return drawFloorPlan(floor, meshes, boundsByMesh, elementTypes, false)
+    ?? drawFloorPlan(floor, meshes, boundsByMesh, elementTypes, true);
 }
