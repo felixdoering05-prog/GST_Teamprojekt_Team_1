@@ -23,6 +23,6 @@ Beide PNG-Dateien werden unverändert unter `dashboard/base44-frontend/public/pr
 ## Branch, Pull Request und Veröffentlichung
 
 - Branch: `feat/vincent-nala-logo`, am 01.12.2026 auf den aktuellen `main` (`ba565838c270d1e41d3b861ccdd497c98cd5ce85`) aktualisiert. Der frühere Entwurf war lokal vorbereitet und wurde nicht als Pull Request veröffentlicht. Es wurden keine fremden lokalen Änderungen oder passenden offenen Pull Requests gefunden.
-- Pull Request: Link wird nach Erstellung ergänzt.
-- Status: vorbereitet, weder zusammengeführt noch veröffentlicht.
+- Pull Request: [#326 – Landingpage: beide nala-Logos in App-Farben ergänzen](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/pull/326).
+- Status: Pull Request am 01.12.2026 erstellt, weder zusammengeführt noch veröffentlicht.
 - Übergabe an Felix: Pull Request prüfen und zusammenführen; anschließend nach Datenbanksicherung über `d21-deploy` veröffentlichen und `/projekt/` auf dem Server prüfen. Ein Merge allein bestätigt keine Veröffentlichung.
