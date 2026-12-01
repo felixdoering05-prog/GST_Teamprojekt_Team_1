@@ -1,6 +1,7 @@
 import { Thermometer, Wind, Droplets } from 'lucide-react';
 import StatusChip from '@/components/StatusChip';
-import { formatNumber, metric, worstLevel } from '@/lib/metrics';
+import { formatNumber, metric } from '@/lib/metrics';
+import { statusFromReadings } from '@/lib/roomMetrics';
 
 const ICONS = { temperature: Thermometer, co2: Wind, humidity: Droplets };
 
@@ -12,7 +13,6 @@ const VALUE_TONE = {
 };
 
 export default function RoomStatusCard({ room, floorLabel, readings, onClick }) {
-  const levels = Object.values(readings || {}).map((r) => r.level);
   const Card = onClick ? 'button' : 'article';
 
   return (
@@ -26,7 +26,8 @@ export default function RoomStatusCard({ room, floorLabel, readings, onClick }) 
           <p className="tabular text-[11px] font-medium text-muted-foreground">{room.room_code}</p>
           <h4 className="truncate text-sm font-semibold text-foreground">{room.name}</h4>
         </div>
-        <StatusChip level={worstLevel(levels)} size="xs" />
+        {/* Fehlende Messgrößen (z. B. kein CO₂-Sensor) zählen nicht: sonst stünde „Keine Daten“ trotz Live-Wert da. */}
+        <StatusChip level={statusFromReadings(readings || {})} size="xs" />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
