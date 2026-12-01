@@ -1,5 +1,18 @@
 # Wettbewerbsvergleich – KI trifft Gebäude
 
+## 01.12.2026, abends – Heizungsdiagnostik / FDD
+
+**Clockworks Analytics** (neu im Vergleich, keine bestätigte Neueinführung): FDD-Plattform für Hochschulen, Gewerbe, Krankenhäuser und FM-Dienstleister; liest bestehende Gebäudeautomation, priorisiert Auffälligkeiten, liefert mögliche Ursachen und Handlungsempfehlungen. Laut Anbieter keine Änderung von Sollwerten oder Regelungssequenzen. Preis und Lizenzdetails nicht öffentlich bestätigt; IFC-/Revit-Viewer und Sprachbedienung nicht nachgewiesen. [Hersteller-FAQ](https://clockworksanalytics.com/clockworks-answers/) (Abruf 01.12.2026; keine unabhängige Validierung).
+
+**Autodesk Tandem:** IFC/Revit-Import, räumliche Heatmaps, historische Daten, Grenzwerte und Anlagenverfolgung; Free-Einstieg und kapazitätsbasierte Abos statt Nutzerlizenzen. Aktueller konkreter Preis nicht verifiziert, keine Preisänderung belegt. [Funktionen](https://www.autodesk.com/products/tandem/product-details), [Lizenzmodell](https://www.autodesk.com/products/Tandem/buy), Abruf 01.12.2026.
+
+**Nala-Abgleich:** [room-heating.js](../dashboard/backend/src/room-heating.js), Blob de7ff903a529a38ba3fb42bb3f9df8f851e33ee3, direkt gelesen: Prüfhinweis bei mindestens 1 K Sollwertdefizit, mindestens 120 Minuten und drei Messungen, maximal 0,3 K Anstieg innerhalb der betrachteten Folge; maximal 75 Minuten Messlücke bzw. Messwertalter. Gleicher Sollwert, reale aktive Sensoren, keine Demo-Räume; widersprechende Thermostate unterdrücken den Hinweis. Kein Nachweis einer tatsächlichen hydraulischen Ursache, Energieeinsparung oder produktiven Abnahme. Haupt-README dokumentiert IFC, SwiftUI, Gemini, ElevenLabs und private Home-Assistant-Anbindung; automatisierter Revit-Prozess und D21-Freigabe dort offen. Keine eigenen Laufzeittests.
+
+**Chance:** räumlich nachvollziehbarer Prüfhinweis mit Messwerten, Zeitstempeln und mobiler Bedienung für kleine Betreiber. **Risiko:** professionelle FDD bietet bereits Ursachenanalyse; Heatmaps und BIM+IoT sind ebenfalls nicht exklusiv. **Nächster Schritt:** D21-Fälle mit Fachpersonal klassifizieren, Fehlalarme und Erkennungsquote erfassen, alternative Ursachen (Fenster, Vorlauf, Ventil) prüfen. Kein belegter USP oder Preisvorteil.
+
+**GitHub:** Vorheriger [PR #305](../../pull/305) am 01.12.2026 um 10:01 UTC gemergt; neue Recherche auf separatem Branch ab main.
+
+
 ## 01.12.2026, morgens – Wärmevisualisierung und Heizungsdiagnostik
 
 Quellenabruf 01.12.2026; keine heutige Markteinführung oder Preisänderung belegt.
