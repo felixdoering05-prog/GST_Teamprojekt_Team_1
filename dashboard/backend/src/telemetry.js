@@ -1,3 +1,4 @@
+const {measurementEvidence}=require('./measurement-evidence');
 const express=require('express');
 const {createHash,randomUUID}=require('node:crypto');
 const {accessibleBuilding,findBuildingRoom,validRoomID}=require('./collaboration');
@@ -49,11 +50,7 @@ async function telemetrySnapshot(db,building,source,sensorIDs=null){
 }
 async function analysisContext(db,building,source){
  const snapshot=await telemetrySnapshot(db,building,source);
- const metrics=Object.keys(METRIC_META).map(metric=>{
-  const points=snapshot.measurements.filter(p=>p.metric===metric&&p.quality==='ok');
-  if(!points.length)return {metric,count:0};
-  const values=points.map(p=>p.value);return {metric,unit:METRIC_META[metric].unit,count:points.length,min:Math.min(...values),max:Math.max(...values),mean:Number((values.reduce((a,b)=>a+b,0)/values.length).toFixed(3)),first_at:points[0].measured_at,last_at:points.at(-1).measured_at};
- });
+ const metrics=measurementEvidence(snapshot).map(row=>({...row,per_sensor:row.per_sensor.map(({sensor_id,...evidence},index)=>({sensor_number:index+1,...evidence}))}));
  return {mode:'measurement-analysis',building:{name:building.name},source,metrics,thresholds:snapshot.thresholds,truncated:snapshot.truncated,
   limitations:['Begrenzter Ausschnitt zuletzt gespeicherter Werte, keine vollständigen Zeitreihen.','Nur Qualität ok; keine Dateiinhalte, Adresse, Namen von Personen, Chatverläufe oder Zugangsdaten.','Mittelwerte können mehrere Sensoren zusammenfassen. Keine Raumdiagnose, Prognose oder Modelltraining.','real = als Messung importiert, nicht unabhängig verifiziert; demo = Beispieldaten.'],scope:snapshot.scope};
 }

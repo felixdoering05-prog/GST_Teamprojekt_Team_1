@@ -42,7 +42,7 @@ async function ask(user,q='Wie groß ist das EG?'){
  return request(user,`/buildings/${building.id}/assistant`,{question:q,consent:'yes',context_hash:info.body.context_hash,chat:true},randomUUID());
 }
 test('declarations are read-only and the chat offers them to Gemini',async()=>{
- assert.deepEqual(toolDeclarations.map(t=>t.name),['ifc_rooms','ifc_elements','measurements','room_climate','room_heating','weather_heat','devices','ifc_quantities','ifc_clashes','ifc_find_elements','ifc_model_diff','maintenance','energy','documents','read_document']);
+ assert.deepEqual(toolDeclarations.map(t=>t.name),['building_rooms','ifc_rooms','ifc_elements','measurements','room_climate','room_heating','weather_heat','devices','ifc_quantities','ifc_clashes','ifc_find_elements','ifc_model_diff','maintenance','energy','documents','read_document']);
  calls=[];script=[{text:'Hallo.'}];const r=await ask(owner,'Hallo');assert.equal(r.status,200);
  assert.equal(calls[0].body.tools[0].functionDeclarations.length,toolDeclarations.length);
  assert.match(calls[0].body.systemInstruction.parts[0].text,/check_balancing=true/);
@@ -107,4 +107,20 @@ test('ifc5d, ifcclash, selector and ifcdiff results are served from background i
  const diff=await runTool(db,ctx,'ifc_model_diff',{});assert.equal(diff.added_count,5);assert.equal(diff.likely_different_models,true);
  assert.match((await runTool(db,ctx,'ifc_quantities',{})).error,/Hintergrundauswertung/,'newest model (no insights yet) is model 1');
  assert.equal((await runTool(db,ctx,'ifc_quantities',{model_number:2})).by_type.IfcWall.count,2);
+});
+
+test('app room inventory works without IFC and does not mix rooms, demo or buildings',async()=>{
+ const rec=async(entity,data)=>(await db.query('INSERT INTO app_twin_records(id,user_id,entity,data) VALUES($1,$2,$3,$4) RETURNING id',[randomUUID(),owner.id,entity,JSON.stringify(data)])).rows[0];
+ const own={building_id:String(building.id),source:'real'};
+ const floor=await rec('Floor',{...own,name:'Testgeschoss'});
+ const room=await rec('Room',{...own,name:'Inventarraum',room_code:'R100',floor_id:floor.id});
+ await rec('Room',{...own,name:'DEMO-RAUM',source:'demo'});
+ await rec('Room',{building_id:String(other.id),name:'FREMDRAUM'});
+ const ctx={user:member.id,building:building.id};
+ const result=await runTool(db,ctx,'building_rooms',{});
+ assert.equal(result.room_count,1);assert.equal(result.storey_count,1);assert.equal(result.rooms[0].floor,'Testgeschoss');
+ assert.equal(JSON.stringify(result).includes('DEMO-RAUM'),false);assert.equal(JSON.stringify(result).includes('FREMDRAUM'),false);
+ assert.equal((await runTool(db,{...ctx,roomID:'missing'},'building_rooms',{})).room_count,0);
+ const measured=await runTool(db,{...ctx,roomID:room.id},'measurements',{});
+ assert.ok(measured.metrics.every(metric=>metric.count===0));
 });
