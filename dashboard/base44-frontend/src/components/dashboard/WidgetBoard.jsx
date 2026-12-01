@@ -10,9 +10,10 @@ export const widgetTitles = {
   issues: 'Aktuelle Meldungen', 'issue-status': 'Meldungsstatus', priority: 'Meldungen nach Priorität',
   activity: 'Letzte Aktivitäten', buildings: 'Gebäudeübersicht', model: 'BIM-Modell',
   map: 'Campuskarte', climate: 'Raumklima', metadata: 'Gebäudedaten', metrics: 'Kennzahlen',
-  trend: 'Messwertverlauf', warnings: 'Sensorwarnungen', rooms: 'Raumzustände',
-  system: 'Systemstatus', links: 'Schnellzugriffe',
+  warnings: 'Sensorwarnungen', system: 'Systemstatus', links: 'Schnellzugriffe',
 };
+// Messwertverlauf (trend) und Raumzustände (rooms) stehen nur im Reiter „Raumklima“. Gespeicherte Layouts mit diesen
+// Widgets bleiben gültig; die Übersicht blendet sie aus, weil sie hier nicht mehr als Widget geführt werden.
 
 function widget(id, size) {
   return id === 'issues' ? { id, size, filter: 'all' } : { id, size };
@@ -21,8 +22,7 @@ function widget(id, size) {
 const standard = [
   widget('issues', 'medium'), widget('issue-status', 'small'), widget('model', 'medium'),
   widget('climate', 'small'), widget('buildings', 'medium'), widget('links', 'small'),
-  widget('metadata', 'wide'), widget('metrics', 'wide'), widget('trend', 'medium'),
-  widget('warnings', 'small'), widget('rooms', 'wide'),
+  widget('metadata', 'wide'), widget('metrics', 'wide'), widget('warnings', 'small'),
 ];
 
 function WidgetContent({ renderWidget, item }) {

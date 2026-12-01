@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – Übersicht ohne doppelte Raumklimadaten
+
+- In der Kommandozentrale stehen Messwertverlauf und „Deine Räume“ nur noch im Reiter **Raumklima**, nicht mehr zusätzlich unten in der **Übersicht**. Das gilt auch für selbst gespeicherte Dashboard-Layouts; unter „Widgets hinzufügen“ werden beide nicht mehr angeboten. Die kleine Karte „Raumklima“ (Durchschnitt) bleibt in der Übersicht.
+
 ## 1. Dezember 2026 – Heat Map: Raumwerte ohne Kasten
 
 - Im Grundriss der Heat Map stehen Raumnummer und Temperatur jetzt frei im Raum, ohne weißen oder schwarzen Kasten. Die Schriftfarbe richtet sich nach der Heat-Farbe darunter: dunkel auf hellen Tönen (etwa 20–26 °C), weiß auf dunklem Blau und Rot. Das gilt in hellem und dunklem Modus. Räume ohne Messwert zeigen die Nummer in der normalen Textfarbe. Der ausgewählte Raum ist unterstrichen statt umrandet.
