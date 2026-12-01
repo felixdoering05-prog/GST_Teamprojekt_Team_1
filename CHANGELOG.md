@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – Raumkarte zeigt Status trotz fehlender Messgröße
+
+- Raumkarten unter „Deine Räume“ zeigten „Keine Daten“, sobald eine der drei Messgrößen fehlte, etwa bei einem ESP32 ohne CO₂-Sensor, obwohl Temperatur und Luftfeuchte vorlagen. Der Status bewertet jetzt nur vorhandene Werte, wie die Kennzahl „Räume im Sollbereich“. „Keine Daten“ erscheint nur noch, wenn gar kein Wert vorliegt.
+
 ## 1. Dezember 2026 – Übersicht ohne doppelte Raumklimadaten
 
 - In der Kommandozentrale stehen Messwertverlauf und „Deine Räume“ nur noch im Reiter **Raumklima**, nicht mehr zusätzlich unten in der **Übersicht**. Das gilt auch für selbst gespeicherte Dashboard-Layouts; unter „Widgets hinzufügen“ werden beide nicht mehr angeboten. Die kleine Karte „Raumklima“ (Durchschnitt) bleibt in der Übersicht.
