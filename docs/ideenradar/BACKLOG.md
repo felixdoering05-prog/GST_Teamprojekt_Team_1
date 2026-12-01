@@ -64,3 +64,5 @@ RADAR-003: [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11
 [30.11.2026 23:24 · IFC und Serverbetrieb: keine neue Empfehlung](berichte/2026-11-30-2324.md) – verspäteter Abendlauf, bestehende Prüfungen unverändert.
 
 [01.12.2026 09:11 · SwiftUI und Sensorzustände: keine neue Empfehlung](berichte/2026-12-01-0911.md) – RADAR-012 und RADAR-003 unverändert weiterführen.
+
+RADAR-005: [01.12.2026 17:02 · Modellursprung und AR-Unterbrechungen](berichte/2026-12-01-1702.md) – ergänzender Vergleich alter und neuer Mangelpunkte zu PR #337; keine neue ID.
