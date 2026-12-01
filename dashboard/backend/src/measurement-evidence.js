@@ -26,12 +26,12 @@ function measurementEvidence(snapshot,{now=Date.now()}={}){
   for(const p of points){const key=p.sensor_id||null;const group=groups.get(key)||[];group.push(p);groups.set(key,group);}
   const common={metric,label:METRIC_META[metric].label,unit:METRIC_META[metric].unit,count:points.length,excluded_count:all.length-points.length,thresholds,threshold_basis:'Projektkonfiguration, keine Normprüfung'};
   if(!points.length)return {...common,sensor_count:0,trend:null,per_sensor:[]};
-  const perSensor=[...groups].filter(([id])=>id).map(([sensor_id,rows])=>({sensor_id,...stats(rows,metric,thresholds),trend:trend(rows)}));
+  const perSensor=[...groups].filter(([id])=>id).map(([sensor_id,rows])=>({sensor_id,...stats(rows,metric,thresholds),trend:trend(rows)})).sort((a,b)=>b.threshold_breaches.critical-a.threshold_breaches.critical||b.threshold_breaches.warning-a.threshold_breaches.warning||b.last_at.localeCompare(a.last_at)||a.sensor_id.localeCompare(b.sensor_id));
   return {...common,...stats(points,metric,thresholds),sensor_count:perSensor.length,
    trend:groups.size===1&&groups.keys().next().value?trend(points):null,
    trend_basis:groups.size===1?'Einzelner Sensor im erfassten Ausschnitt':'Kein gemeinsamer Trend: mehrere oder unbekannte Sensoren',
    per_sensor:perSensor.slice(0,20),sensors_omitted:Math.max(0,perSensor.length-20),
-   sampling_note:'Anzahlen beziehen sich auf Messpunkte, nicht auf Dauer oder Raumbelegung. Abstände und Ausschnitt können unregelmäßig sein; keine Prognose.'};
+   sampling_note:'Sensorliste priorisiert kritische und warnende Messpunkte, danach Aktualität. Anzahlen beziehen sich auf Messpunkte, nicht auf Dauer oder Raumbelegung. Abstände und Ausschnitt können unregelmäßig sein; keine Prognose.'};
  });
 }
 module.exports={measurementEvidence,trend};

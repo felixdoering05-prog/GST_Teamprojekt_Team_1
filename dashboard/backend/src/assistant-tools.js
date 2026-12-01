@@ -126,8 +126,9 @@ async function measurementsTool(db,buildingRow,args,roomID){
  if(roomID){const ids=new Set(snap.sensors.filter(sensor=>sensor.room_id===roomID).map(sensor=>sensor.id));snap.measurements=snap.measurements.filter(point=>ids.has(point.sensor_id));snap.sensors=snap.sensors.filter(sensor=>ids.has(sensor.id));snap.energy=[];}
  const names=new Map(snap.sensors.map(sensor=>[sensor.id,sensor]));
  const metrics=measurementEvidence(snap).filter(row=>!args.metric||!METRIC_META[args.metric]||row.metric===args.metric).map(row=>({...row,
-  per_sensor:row.per_sensor.map(({sensor_id,...evidence})=>({...evidence,sensor:names.get(sensor_id)?.name||null,room_id:names.get(sensor_id)?.room_id||null})),
-  latest_per_sensor:row.per_sensor.map(sensor=>({sensor:names.get(sensor.sensor_id)?.name||null,room_id:names.get(sensor.sensor_id)?.room_id||null,value:sensor.last.value,at:sensor.last.at}))}));
+  sensors_omitted:Math.max(0,row.sensor_count-10),
+  per_sensor:row.per_sensor.slice(0,10).map(({sensor_id,...evidence})=>({...evidence,sensor:names.get(sensor_id)?.name||null,room_id:names.get(sensor_id)?.room_id||null})),
+  latest_per_sensor:row.per_sensor.slice(0,10).map(sensor=>({sensor:names.get(sensor.sensor_id)?.name||null,room_id:names.get(sensor.sensor_id)?.room_id||null,value:sensor.last.value,at:sensor.last.at}))}));
  return {source,source_meaning:source==='demo'?'Demo: fiktive Beispieldaten, ausdrücklich als Demo nennen.':'Importierte Messwerte, nicht unabhängig verifiziert.',sensor_count:snap.sensors.length,truncated:snap.truncated,metrics,
   energy:snap.energy.slice(0,10).map(e=>({medium:e.medium,value:e.value,unit:e.unit,period_start:e.period_start,period_end:e.period_end})),
   meaning:'Begrenzter Ausschnitt (max. 500 zuletzt gespeicherte Messungen), nur Qualität ok. Trend = lineare Steigung über diesen Ausschnitt, keine Prognose. Mittelwerte können mehrere Sensoren zusammenfassen.'};
