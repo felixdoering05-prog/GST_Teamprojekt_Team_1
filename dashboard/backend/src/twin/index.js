@@ -224,8 +224,22 @@ function twinRouter(db,requireAccount) {
    const scope=await scopedStorage(db,'read');
    const requested=new Set(body.building_ids.map(String));
    const ids=scope.buildingIDs.filter(id=>requested.has(id));
+   // Zeitraum des Verlaufs: ohne Angabe wie bisher 14 Stunden. Längere Zeiträume werden gröber gemittelt,
+   // damit das Diagramm höchstens rund 180 Punkte erhält.
+   const RANGES={'14h':[14,1],'12h':[12,1],'24h':[24,1],'7d':[168,2],'30d':[720,6],max:[null,24]};
+   const range=body.range===undefined?'14h':body.range;
+   if(typeof range!=='string'||!Object.hasOwn(RANGES,range))fail('Ungültiger Zeitraum.');
+   const [hours,stepHours]=RANGES[range];
    const end=new Date();
-   const start=new Date(end.getTime()-14*3600000);
+   let start=new Date(end.getTime()-(hours??720)*3600000);
+   if(hours===null){
+    // Max: ab dem ersten Messwert, aber höchstens fünf Jahre (Tagesmittel).
+    const first=(await db.query(`SELECT min((r.data->>'measured_at')::timestamptz) AS first FROM app_twin_records r
+     JOIN app_buildings b ON b.id::text=r.data->>'building_id' AND b.user_id=r.user_id
+     WHERE r.entity='Measurement' AND b.id=ANY($1::integer[]) AND COALESCE(r.data->>'quality','ok')='ok'`,[ids])).rows[0]?.first;
+    const limit=end.getTime()-5*365*86400000;
+    if(first)start=new Date(Math.max(Math.floor(new Date(first).getTime()/86400000)*86400000,limit));
+   }
    const recent=new Date(end.getTime()-24*3600000);
    const result=await db.query(`WITH measurements AS (
     SELECT r.id,r.data,(r.data->>'measured_at')::timestamptz AS measured,
@@ -238,7 +252,7 @@ function twinRouter(db,requireAccount) {
     SELECT DISTINCT ON(sensor) sensor,data,measured FROM measurements
     WHERE measured BETWEEN $2 AND $4 AND sensor IS NOT NULL ORDER BY sensor,measured DESC,id DESC
    ), trend AS (
-    SELECT date_trunc('hour',measured AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS t,
+    SELECT date_bin(make_interval(hours=>$5::integer),measured,'2000-01-01T00:00:00Z'::timestamptz) AS t,
       avg(value) FILTER(WHERE metric='temperature') AS temperature,avg(value) FILTER(WHERE metric='co2') AS co2
     FROM measurements WHERE measured BETWEEN $3 AND $4 GROUP BY 1
    ), counts AS (
@@ -248,9 +262,9 @@ function twinRouter(db,requireAccount) {
    )
    SELECT (SELECT COALESCE(json_object_agg(sensor,data),'{}') FROM latest) AS latest,
      (SELECT COALESCE(json_agg(trend ORDER BY t),'[]') FROM trend) AS trend,counts.* FROM counts`,
-   [ids,recent,start,end]);
+   [ids,recent,start,end,stepHours]);
    const {latest,trend,real,demo,last}=result.rows[0];
-   res.set('Cache-Control','private, no-store').json({latest,trend,counts:{real,demo},last,start,end});
+   res.set('Cache-Control','private, no-store').json({latest,trend,counts:{real,demo},last,start,end,range,step_hours:stepHours});
    return;
   }
   async function authorizeData(connection,data,operation){

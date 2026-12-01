@@ -172,6 +172,18 @@ test('dashboard summarizes older readings and does not expose another account’
  assert.ok(summary.body.trend.some(row=>row.temperature===19));
  assert.ok(!summary.body.trend.some(row=>row.temperature===99||row.temperature===10));
  assert.equal(summary.body.latest[sensor.id].value,21);
+ // Wählbare Zeiträume: 12 Stunden schließt den 13 Stunden alten Wert aus, 24 Stunden und Max enthalten auch den 18 Stunden alten.
+ const ranged=async range=>(await action('Measurement','dashboard',{building_ids:[building_id],range})).body;
+ const twelve=await ranged('12h');assert.equal(Date.parse(twelve.end)-Date.parse(twelve.start),12*3600000);
+ assert.ok(!twelve.trend.some(row=>row.temperature===19));assert.equal(twelve.step_hours,1);
+ assert.ok((await ranged('24h')).trend.some(row=>row.temperature===10));
+ const week=await ranged('7d');assert.equal(week.step_hours,2);assert.equal(Date.parse(week.end)-Date.parse(week.start),168*3600000);
+ assert.ok(week.trend.every(row=>Date.parse(row.t)%(2*3600000)===0));
+ const all=await ranged('max');assert.equal(all.step_hours,24);assert.equal(all.range,'max');
+ assert.ok(Date.parse(all.start)<=now-18*3600000&&Date.parse(all.start)%86400000===0);
+ assert.equal(all.trend.length>=1&&all.trend.every(row=>Date.parse(row.t)%86400000===0),true);
+ assert.equal((await ranged('30d')).step_hours,6);
+ for(const range of ['1y',7,null,'']) assert.equal((await action('Measurement','dashboard',{building_ids:[building_id],range})).status,400);
  const denied=await action('Measurement','dashboard',{building_ids:[building_id]},bob.token);
  assert.deepEqual(denied.body.trend,[]);
  assert.deepEqual(denied.body.latest,{});

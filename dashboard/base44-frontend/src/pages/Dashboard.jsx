@@ -11,6 +11,7 @@ import AlertList from '@/components/dashboard/AlertList';
 import RoomStatusCard from '@/components/dashboard/RoomStatusCard';
 import DashboardBoundary from '@/components/dashboard/DashboardBoundary';
 import TrendChart from '@/components/dashboard/TrendChart';
+import { DEFAULT_TREND_RANGE, isTrendRange } from '@/lib/dashboardTrend';
 import WidgetBoard from '@/components/dashboard/WidgetBoard';
 import { BuildingsWidget, IssueWidget, LinksWidget, MapWidget, ModelWidget, SystemWidget, useWidgetBuildings } from '@/components/dashboard/ProjectWidgets';
 import '@/components/dashboard/dashboard-glass.css';
@@ -35,7 +36,15 @@ export default function Dashboard() {
   const [view, chooseView] = useWorkspaceView(VIEWS);
   const [params] = useSearchParams();
   const filterRooms = view === 'raumklima' && params.get('raumstatus') === 'ok';
-  const data = useD21Data('', { buildingIDs: scope.readable('overview').map(row => row.id).join(','), refreshMs: 60000, dashboard: true });
+  const [trendRange, setTrendRange] = useState(() => {
+    try { const saved = localStorage.getItem('titan-fs:trend-range'); return isTrendRange(saved) ? saved : DEFAULT_TREND_RANGE; }
+    catch { return DEFAULT_TREND_RANGE; }
+  });
+  const chooseTrendRange = value => {
+    setTrendRange(value);
+    try { localStorage.setItem('titan-fs:trend-range', value); } catch { /* Speicher gesperrt: Auswahl gilt bis zum Neuladen. */ }
+  };
+  const data = useD21Data('', { buildingIDs: scope.readable('overview').map(row => row.id).join(','), refreshMs: 60000, dashboard: true, trendRange });
   const projectBuildings = useWidgetBuildings();
   const [seeding, setSeeding] = useState(false);
   const { toast } = useToast();
@@ -155,7 +164,8 @@ export default function Dashboard() {
           to={scope.readable('sensors').length ? '/sensorik?reiter=sensoren&sensorstatus=aktiv' + buildingParam : undefined} />
       </section>
       <p className="dashboard-source-note">Messwerte im Betrachtungszeitraum: {counts.demo.toLocaleString('de-DE')} Demo · {counts.real.toLocaleString('de-DE')} echt{summary?.last ? ` · Stand ${formatDateTime(summary.last)}` : ''} · <Link to="/heat-map" className="underline underline-offset-2">Frankfurter Wetterdaten & Heat map</Link></p></div>),
-    trend: () => <TrendChart data={summary?.trend} start={summary?.start} end={summary?.end} demoShare={demoShare} />,
+    trend: () => <TrendChart data={summary?.trend} start={summary?.start} end={summary?.end} stepHours={summary?.step_hours || 1}
+      range={trendRange} onRangeChange={chooseTrendRange} busy={data.trendLoading} demoShare={demoShare} />,
     warnings: () => <AlertList alerts={openAlerts} title="Offene Warnmeldungen" emptyText="Keine offenen Sensorwarnungen." />,
     rooms: () => rooms.length ? (<section>
         <div className="dashboard-section-heading">
