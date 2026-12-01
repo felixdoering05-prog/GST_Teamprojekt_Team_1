@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1. Dezember 2026 – Raumkacheln im Dark Mode lesbar
+
+- Die Messwert-Kacheln unter „Deine Räume“ blieben im Dark Mode hellgrau, die helle Schrift war darauf kaum lesbar. Die Kacheln sind jetzt dunkel; der Kontrast liegt bei 11:1 für Werte und 6,4:1 für Beschriftungen. Dieselbe Korrektur gilt für Tabellenköpfe, Zeilen-Hover und Kennzahlenleisten mit `bg-slate-50/60` oder `/70`. Der helle Modus ist unverändert.
+
 ## 30. November 2026 – Sensor-Uploads nennen den Ablehnungsgrund
 
 - `POST /api/v1/sensor-input` meldete bei erreichtem Kontolimit (20.000 Datensätze), fehlendem Sensor oder falscher Zuordnung nur Fehler 500. Geräte erhalten jetzt 413 oder 409 mit Grund. Im Serverlog steht nur ein kurzer Code ohne Messwerte, Token oder Kennungen. Abgelehnte Pakete werden weiterhin nicht teilweise gespeichert. Das behebt noch nicht die Ursache der laufenden Ablehnungen.

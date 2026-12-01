@@ -59,6 +59,7 @@ html[data-theme="dark"] {
 
 /* Imported components still use a few light-only utility colors. */
 [data-theme="dark"] :is(.bg-white, [class*="bg-white/"], .bg-slate-50, .bg-slate-100, .bg-slate-200) { background-color: hsl(var(--muted)); }
+[data-theme="dark"] :is([class~="bg-slate-50/60"], [class~="bg-slate-50/70"], [class~="hover:bg-slate-50/60"]:hover) { background-color: hsl(var(--muted)); }
 [data-theme="dark"] :is(.text-slate-500, .text-slate-600) { color: hsl(var(--muted-foreground)); }
 [data-theme="dark"] :is(.text-slate-700, .text-slate-800, .text-slate-900) { color: hsl(var(--foreground)); }
 [data-theme="dark"] :is(.border-slate-100, .border-slate-200, [class*="border-white/"]) { border-color: hsl(var(--border)); }
