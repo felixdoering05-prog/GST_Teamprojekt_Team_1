@@ -68,3 +68,5 @@ RADAR-003: [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11
 RADAR-005: [01.12.2026 17:02 · Modellursprung und AR-Unterbrechungen](berichte/2026-12-01-1702.md) – ergänzender Vergleich alter und neuer Mangelpunkte zu PR #337; keine neue ID.
 
 [02.12.2026 09:04 · APNs und Wiederherstellung: keine neue Empfehlung](berichte/2026-12-02-0904.md) – bestehende Datenschutz- und Betriebsprüfungen weiterführen.
+
+[02.12.2026 16:56 · Wetter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-02-1656.md) – RADAR-003 und bewusst ausgelösten Wetterabruf weiterführen.
