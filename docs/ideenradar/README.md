@@ -39,6 +39,8 @@ Nur Recherche und Dokumentation. Keine App-/Serveränderungen, keine Paketinstal
 
 ## Berichtsindex – neueste zuerst
 
+- [03.12.2026 09:05 · SwiftUI und Sensorik: keine neue Empfehlung](berichte/2026-12-03-0905.md)
+
 - [02.12.2026 16:56 · Wetter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-02-1656.md)
 
 - [02.12.2026 09:04 · APNs und Wiederherstellung: keine neue Empfehlung](berichte/2026-12-02-0904.md)
