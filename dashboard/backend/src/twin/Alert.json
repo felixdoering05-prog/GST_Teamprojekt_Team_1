@@ -25,7 +25,8 @@
         "temperature",
         "co2",
         "humidity",
-        "system"
+        "system",
+        "soil_moisture"
       ]
     },
     "value": {

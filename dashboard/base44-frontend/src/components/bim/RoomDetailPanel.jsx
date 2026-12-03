@@ -3,7 +3,7 @@ import MetricTile from '@/components/sensors/MetricTile';
 import SourceBadge from '@/components/SourceBadge';
 import EmptyState from '@/components/EmptyState';
 import { Button } from '@/components/ui/button';
-import { METRIC_KEYS } from '@/lib/metrics';
+import { metricKeysFor } from '@/lib/metrics';
 import { Link } from 'react-router-dom';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { roomAssistantLink } from '@/lib/roomLocation';
@@ -74,7 +74,7 @@ export default function RoomDetailPanel({ room, floorLabel, readings, sensors, p
       <RoomHeating buildingID={room.building_id} roomID={room.id} />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {METRIC_KEYS.map((key) => (
+        {metricKeysFor(readings).map((key) => (
           <MetricTile key={key} compact metricKey={key} reading={readings[key]} threshold={thresholds[key]} points={pointsByMetric[key] || []} />
         ))}
       </div>

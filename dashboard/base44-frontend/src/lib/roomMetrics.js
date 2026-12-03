@@ -1,10 +1,11 @@
-import { METRIC_KEYS, evaluateValue, worstLevel } from '@/lib/metrics';
+import { METRIC_KEYS, PLANT_METRIC_KEYS, evaluateValue, worstLevel } from '@/lib/metrics';
 import { formatTime } from '@/lib/dates';
 
 /** Aktuelle Messwerte eines Raums je Messgröße, inklusive Bewertung. */
 export function readingsForRoom(room, sensors, latest, thresholds) {
   const out = {};
-  METRIC_KEYS.forEach((key) => {
+  const plantKeys = PLANT_METRIC_KEYS.filter(key => sensors.some(s => s.room_id === room.id && s.metric === key));
+  [...METRIC_KEYS, ...plantKeys].forEach((key) => {
     const candidates = sensors.filter(s => s.room_id === room.id && s.metric === key);
     const sensor = candidates.reduce((selected, candidate) => {
       const current = Date.parse(latest[selected?.id]?.measured_at) || -Infinity;

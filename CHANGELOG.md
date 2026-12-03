@@ -1,5 +1,12 @@
 # Änderungsverlauf
 
+## 3. Dezember 2026 – Bodenfeuchte für Pflanzen (Web-Dashboard)
+
+- Neue Gerätehardware **ESP32 + Bodenfeuchtesensor** (`soil_moisture`) für kapazitive Bodenfeuchtesensoren, z. B. für die Minze in der Küche. Das Gerät sendet die Bodenfeuchte in Prozent (0–100). Die Werte werden als echte Messwerte im zugeordneten IFC-Raum gespeichert.
+- Im Web-Dashboard erscheint die Kachel **Bodenfeuchte** nur in Räumen mit einem solchen Sensor. Unter 40 % zeigt sie eine Warnung, unter 30 % wird die Kachel rot mit dem Hinweis „Zu trocken – bitte gießen.“, und der Prüflauf erzeugt eine Meldung. Die Grenzwerte sind unter „Grenzwerte“ einstellbar.
+- Die iPhone-App bleibt unverändert: Die App-Endpunkte liefern Bodenfeuchte nicht aus, weil installierte App-Versionen Antworten mit unbekannten Messgrößen verwerfen würden.
+- Firmware und Einrichtung: `sensorik/esp32-bodenfeuchte/`.
+
 ## 1. Dezember 2026 – D21: Raumklima-Verlauf über mehr als einen Tag
 
 - Alle Vilisto-Thermostatwerte von D21 liegen im Vilisto-Archiv, in die Anzeige kommen aber nur die neuesten 6.000; bei 171 Thermostaten reicht das für etwa einen Tag. Der Raumklima-Verlauf (7 Tage, 30 Tage, Max) liest ältere Werte jetzt aus dem Archiv, ohne Werte doppelt zu zählen. Die Messwert-Zählung im Betrachtungszeitraum schließt sie ein. Das Archiv beginnt am 29.11.2026.

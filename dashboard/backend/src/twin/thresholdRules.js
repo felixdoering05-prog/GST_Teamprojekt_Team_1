@@ -5,6 +5,8 @@ const DEFAULT_THRESHOLDS = {
   temperature: { warning_min: 19, warning_max: 26, critical_min: 16, critical_max: 28 },
   co2: { warning_min: null, warning_max: 1000, critical_min: null, critical_max: 1500 },
   humidity: { warning_min: 30, warning_max: 60, critical_min: 25, critical_max: 70 },
+  // Bodenfeuchte (Pflanzen): unter 40 % Warnung, unter 30 % kritisch (rot). Nach oben keine Grenze.
+  soil_moisture: { warning_min: 40, warning_max: null, critical_min: 30, critical_max: null },
 };
 
 const METRIC_META = {
@@ -13,8 +15,16 @@ const METRIC_META = {
   humidity: { label: 'Luftfeuchte', unit: '%', decimals: 0 },
 };
 
+// Zusätzliche Messgrößen, die nur das Web-Dashboard kennt. Bewusst NICHT in METRIC_META:
+// Die iPhone-App dekodiert Messgrößen als festes Enum und würde Antworten mit unbekannten
+// Messgrößen komplett verwerfen. App-Endpunkte filtern deshalb weiterhin über METRIC_META.
+const WEB_METRIC_META = {
+  soil_moisture: { label: 'Bodenfeuchte', unit: '%', decimals: 0 },
+};
+const ALL_METRIC_META = { ...METRIC_META, ...WEB_METRIC_META };
+
 function formatValue(metricKey, value) {
-  const meta = METRIC_META[metricKey] || { unit: '', decimals: 1 };
+  const meta = ALL_METRIC_META[metricKey] || { unit: '', decimals: 1 };
   if (value === null || value === undefined) return '–';
   const num = Number(value);
   if (Number.isNaN(num)) return '–';
@@ -149,7 +159,7 @@ async function runThresholdCheck(base44, options = {}) {
     if (activeKey[`${sensorId}|${measurement.metric}`]) return;
 
     newAlerts.push({
-      title: `${METRIC_META[measurement.metric]?.label || measurement.metric} ${result.level === 'critical' ? 'kritisch' : 'außerhalb des Sollbereichs'}`,
+      title: `${ALL_METRIC_META[measurement.metric]?.label || measurement.metric} ${result.level === 'critical' ? 'kritisch' : 'außerhalb des Sollbereichs'}`,
       message: `${roomLabel}: ${result.message}`,
       severity: result.level,
       metric: measurement.metric,
@@ -190,4 +200,4 @@ async function runThresholdCheck(base44, options = {}) {
     windowHours: sinceHours,
   };
 }
-module.exports={DEFAULT_THRESHOLDS,METRIC_META,formatValue,mergeThresholds,evaluateValue,runThresholdCheck};
+module.exports={DEFAULT_THRESHOLDS,METRIC_META,WEB_METRIC_META,ALL_METRIC_META,formatValue,mergeThresholds,evaluateValue,runThresholdCheck};
