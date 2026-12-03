@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 3. Dezember 2026 – Bodenfeuchte im BIM-Viewer
+
+- Im BIM-Viewer zeigt das Raum-Popup der Küche (bzw. des zugeordneten IFC-Raums) jetzt auch die **Bodenfeuchte**. Ist sie kritisch (Standard: unter 30 %), wird das Popup rot und zeigt „Zu trocken – bitte gießen“. Bewertet wird nach den eigenen Grenzwerten des Gebäudes.
+- Das 3D-Overlay (`/sensor-overlay`) liefert Bodenfeuchte mit Bewertung (`level`). Die iPhone-App liest `metric` dort als Text und lädt unverändert; die übrigen App-Endpunkte liefern Bodenfeuchte weiterhin nicht.
+
 ## 3. Dezember 2026 – Bodenfeuchte für Pflanzen (Web-Dashboard)
 
 - Neue Gerätehardware **ESP32 + Bodenfeuchtesensor** (`soil_moisture`) für kapazitive Bodenfeuchtesensoren, z. B. für die Minze in der Küche. Das Gerät sendet die Bodenfeuchte in Prozent (0–100). Die Werte werden als echte Messwerte im zugeordneten IFC-Raum gespeichert.

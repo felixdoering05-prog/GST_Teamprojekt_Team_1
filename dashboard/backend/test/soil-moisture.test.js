@@ -45,10 +45,20 @@ test('soil sensor accepts exactly soil_moisture in 0–100 % and stores it as re
  assert.deepEqual(m.map(x=>[x.metric,x.value,x.unit]),[['soil_moisture',27,'%']]);
 });
 
-test('app endpoints never return soil_moisture (installed iPhone app would reject the response)',async()=>{
- for(const path of [`/buildings/${building}/telemetry?source=real`,`/buildings/${building}/telemetry/esp32`,`/buildings/${building}/telemetry/live`,`/buildings/${building}/telemetry/room-temperatures`,`/documents/${doc}/sensor-overlay`]){
+test('app endpoints with metric enum never return soil_moisture (installed iPhone app would reject the response)',async()=>{
+ for(const path of [`/buildings/${building}/telemetry?source=real`,`/buildings/${building}/telemetry/esp32`,`/buildings/${building}/telemetry/live`,`/buildings/${building}/telemetry/room-temperatures`]){
   const r=await req(owner,path);assert.equal(r.status,200,path);
   const json=JSON.stringify({...r.data,thresholds:undefined});
   assert.equal(json.includes('soil_moisture'),false,path);
  }
+});
+
+test('BIM viewer overlay shows soil moisture in the kitchen, rated critical below 30 %',async()=>{
+ // iOS dekodiert metric im Overlay als Text (RoomSensorOverlay.Value), daher ist Bodenfeuchte hier erlaubt.
+ const r=await req(owner,`/documents/${doc}/sensor-overlay`);assert.equal(r.status,200);
+ const kitchen=r.data.rooms.find(x=>x.space_id===1500);assert.ok(kitchen);
+ assert.deepEqual(kitchen.values.map(v=>[v.metric,v.value,v.unit,v.label,v.level]),[['soil_moisture',27,'%','Bodenfeuchte','critical']]);
+ const api=service(db,owner.id).entities;
+ await api.ThresholdConfig.create({metric:'soil_moisture',unit:'%',warning_min:null,warning_max:null,critical_min:20,critical_max:null});
+ assert.equal((await req(owner,`/documents/${doc}/sensor-overlay`)).data.rooms.find(x=>x.space_id===1500).values[0].level,'ok','eigene Grenzwerte gelten');
 });

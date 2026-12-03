@@ -1,5 +1,5 @@
 // Combine sources per room instead of letting the last ESP32 hide a CO2 sensor.
-const METRICS=['temperature','humidity','co2'];
+const METRICS=['temperature','humidity','co2','soil_moisture'];
 // Vilisto wird nur alle 5–60 Minuten abgefragt; gespeichert werden nur Änderungen.
 const STALE_MS={vilisto:7200000},DEFAULT_STALE_MS=180000;
 function mergeRoomReadings(rows,now=Date.now()){
