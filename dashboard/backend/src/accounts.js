@@ -1,4 +1,5 @@
 const {initSensorDevices,sensorDevicesRouter}=require('./sensor-devices');
+const {initSensorArchive}=require('./sensor-archive');
 const {initRuView,ruviewRouter}=require('./ruview');
 const {initSensorPlacement,sensorPlacementRouter}=require('./sensor-placement');
 const {initIFCAnalysis,ifcAnalysisRouter}=require('./ifc-analysis');
@@ -100,7 +101,7 @@ async function initAccounts(db) {
  await initMaintenance(db);
  await initAutomations(db);
  await initBuildingWeather(db);
- await initTelemetry(db);await initSensorDevices(db);await initSensorPlacement(db);await initHAImport(db);await initVilisto(db);
+ await initTelemetry(db);await initSensorDevices(db);await initSensorArchive(db);await initSensorPlacement(db);await initHAImport(db);await initVilisto(db);
  await initEnergyMonitor(db);
  await initVoice(db);
  await initAIPreferences(db);

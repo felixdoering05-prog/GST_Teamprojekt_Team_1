@@ -190,6 +190,10 @@ test('dashboard summarizes older readings and does not expose another account’
  assert.ok(!weekV.trend.some(row=>row.temperature===30));
  assert.ok(!(await ranged('24h')).trend.some(row=>row.temperature===17.5));
  assert.ok(Date.parse((await ranged('max')).start)<=now-5*24*3600000);
+ // Gerätearchiv (ESP32): ebenso nur Werte ohne Anzeigedatensatz.
+ const owner=(await db.query('SELECT user_id FROM app_buildings WHERE id=$1',[building.id])).rows[0].user_id;
+ await db.query("INSERT INTO app_sensor_samples(user_id,building_id,sensor_id,metric,value,source,measured_at) VALUES($1,$2,$3,'temperature',16.25,'real',$4)",[owner,building.id,sensor.id,stamp(10*24)]);
+ assert.ok((await ranged('30d')).trend.some(row=>row.temperature===16.25));
  for(const range of ['1y',7,null,'']) assert.equal((await action('Measurement','dashboard',{building_ids:[building_id],range})).status,400);
  const denied=await action('Measurement','dashboard',{building_ids:[building_id]},bob.token);
  assert.deepEqual(denied.body.trend,[]);

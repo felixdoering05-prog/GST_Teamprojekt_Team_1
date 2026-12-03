@@ -17,11 +17,13 @@ test('known problems are named for the device, logged without values and leave n
  const count=async()=>Number((await db.query("SELECT count(*) n FROM app_twin_records WHERE entity='Measurement' AND user_id=$1",[row.user_id])).rows[0].n);
  const total=async()=>Number((await db.query('SELECT (SELECT count(*) FROM app_twin_records WHERE user_id=$1)+(SELECT count(*) FROM app_buildings WHERE user_id=$1) AS n',[row.user_id])).rows[0].n);
  try{
-  // Ein Platz frei, drei Werte im Paket: Auch der erste darf nicht gespeichert bleiben.
+  // Ein Platz frei, drei Werte im Paket: Die Anzeige bekommt keinen halben Satz, das Archiv aber alle drei Werte.
   await db.query("INSERT INTO app_twin_records(id,user_id,entity,data) SELECT 'fill-'||n,$1,'Note','{}'::jsonb FROM generate_series(1,$2::int) n",[row.user_id,19999-await total()]);
+  const archived=async()=>Number((await db.query('SELECT count(*) n FROM app_sensor_samples WHERE sensor_id=ANY($1::text[]) AND twin_id IS NULL',[Object.values(row.sensors)])).rows[0].n);
   const before=await count(),full=await request('/sensor-input','POST',values(),null,token);
-  assert.equal(full.status,413);assert.match(full.data.error,/20\.000/);assert.equal(await count(),before);
+  assert.equal(full.status,201);assert.equal(await count(),before);assert.equal(await archived(),3);
   await db.query("DELETE FROM app_twin_records WHERE id LIKE 'fill-%'");
+  await db.query('UPDATE app_sensor_devices SET last_at=NULL WHERE id=$1',[made.data.id]);
   // Der abgelehnte Versuch zählt nicht: Das Gerät kann sofort erneut senden.
   await db.query("UPDATE app_twin_records SET data=data||'{\"metric\":\"humidity\"}' WHERE id=$1",[row.sensors.co2]);
   assert.equal((await request('/sensor-input','POST',values(),null,token)).status,409);
@@ -29,5 +31,28 @@ test('known problems are named for the device, logged without values and leave n
   assert.equal((await request('/sensor-input','POST',values(),null,token)).status,409);
   assert.equal(await count(),before);
  }finally{console.error=original;await db.query("DELETE FROM app_twin_records WHERE id LIKE 'fill-%'");}
- assert.deepEqual(logs,['Sensor input rejected: account_limit 413','Sensor input rejected: sensor_mapping 409','Sensor input rejected: sensor_missing 409']);
+ assert.deepEqual(logs,['Sensor input display skipped: account_limit','Sensor input rejected: sensor_mapping 409','Sensor input rejected: sensor_missing 409']);
+});
+
+test('device values are archived; the display keeps 24 hours plus the newest value per sensor',async()=>{
+ const {initSensorArchive}=require('../src/sensor-archive');
+ const made=await request('/buildings/'+building.id+'/sensor-devices','POST',{room:'Archiv'},a.token);assert.equal(made.status,201);
+ const row=(await db.query('SELECT user_id,sensors FROM app_sensor_devices WHERE id=$1',[made.data.id])).rows[0];
+ const sensor=row.sensors.temperature,hours=h=>new Date(Date.now()-h*3600000).toISOString();
+ // Altbestand wie in Produktion: nur Anzeigedatensätze, noch nichts im Archiv.
+ for(const [id,h] of [['old-1',72],['old-2',48],['recent',2]])
+  await db.query("INSERT INTO app_twin_records(id,user_id,entity,data) VALUES($1,$2,'Measurement',$3)",[id,row.user_id,JSON.stringify({building_id:String(building.id),sensor_id:sensor,metric:'temperature',value:20,source:'demo',quality:'ok',measured_at:hours(h)})]);
+ await initSensorArchive(db);await initSensorArchive(db);
+ const twin=(await db.query("SELECT id FROM app_twin_records WHERE id=ANY($1::text[])",[['old-1','old-2','recent']])).rows.map(r=>r.id).sort();
+ assert.deepEqual(twin,['recent']);
+ const archive=(await db.query('SELECT twin_id,measured_at FROM app_sensor_samples WHERE sensor_id=$1 ORDER BY measured_at',[sensor])).rows;
+ assert.equal(archive.length,3);assert.deepEqual(archive.map(r=>r.twin_id),[null,null,'recent']);
+ // Ohne neuere Werte bleibt der neueste Anzeigewert auch nach 24 Stunden stehen.
+ const only=(await db.query('SELECT sensors FROM app_sensor_devices WHERE id=$1',[made.data.id])).rows[0].sensors.humidity;
+ await db.query("INSERT INTO app_twin_records(id,user_id,entity,data) VALUES('lonely',$1,'Measurement',$2)",[row.user_id,JSON.stringify({building_id:String(building.id),sensor_id:only,metric:'humidity',value:40,source:'demo',quality:'ok',measured_at:hours(96)})]);
+ await initSensorArchive(db);
+ assert.equal((await db.query("SELECT count(*) n FROM app_twin_records WHERE id='lonely'")).rows[0].n,1);
+ // Ein neues Paket landet in Anzeige und Archiv.
+ const sent=await request('/sensor-input','POST',values(),null,made.data.token);assert.equal(sent.status,201);
+ assert.equal(Number((await db.query('SELECT count(*) n FROM app_sensor_samples WHERE sensor_id=$1 AND twin_id IS NOT NULL',[sensor])).rows[0].n),2);
 });

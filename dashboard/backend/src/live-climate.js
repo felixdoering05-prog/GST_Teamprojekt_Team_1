@@ -113,7 +113,14 @@ async function climateHistory(db,building,{hours=24,roomID=null}={},now=Date.now
    WHERE v.building_id=$1 AND v.measured_at>=$2 AND v.measured_at<=$3 AND d.sensor_id=ANY($5::text[]) GROUP BY 1,2`,[building.id,from,to,step,vilisto]);
   for(const r of result.rows)rows.push({group:group(byID.get(r.sensor_id)),metric:'temperature',bucket:Number(r.bucket),sum:Number(r.sum),count:Number(r.count)});
  }
- for(const r of await nativeMeasurements(db,building,sensors.filter(s=>s.provider==='sensor').map(s=>s.id))){
+ const native=sensors.filter(s=>s.provider==='sensor').map(s=>s.id);
+ // Ältere Gerätewerte liegen nur noch im Archiv (twin_id IS NULL); die jüngeren liefert nativeMeasurements.
+ if(native.length){
+  const archived=await db.query(`SELECT sensor_id,metric,(floor(extract(epoch FROM measured_at)/$4::int)*$4::int)::bigint AS bucket,sum(value) AS sum,count(*)::int AS count
+   FROM app_sensor_samples WHERE building_id=$1 AND source='real' AND twin_id IS NULL AND measured_at>=$2 AND measured_at<=$3 AND sensor_id=ANY($5::text[]) GROUP BY 1,2,3`,[building.id,from,to,step,native]);
+  for(const r of archived.rows){const sensor=byID.get(r.sensor_id);if(sensor&&r.metric===sensor.metric)rows.push({group:group(sensor),metric:r.metric,bucket:Number(r.bucket),sum:Number(r.sum),count:Number(r.count)});}
+ }
+ for(const r of await nativeMeasurements(db,building,native)){
   const time=Date.parse(r.measured_at),sensor=byID.get(r.sensor_id);
   if(!(time>=since&&time<=now+FUTURE_MS)||!Number.isFinite(r.value)||r.metric!==sensor.metric)continue;
   rows.push({group:group(sensor),metric:r.metric,bucket:Math.floor(time/1000/step)*step,sum:r.value,count:1});
