@@ -40,7 +40,7 @@ Am Beispiel des Hochschulgebäudes **D21** entwickeln wir einen Prototyp, der Ge
 
 ## 🚀 Projektstand
 
-**Dokumentationsstand: 2. Dezember 2026 (gemergter Stand bis 1.12.; kein eigener Geräte- oder Produktionstest).** Für den tagesaktuellen Code- und Freigabestatus gelten die [Pull Requests](../../pulls) und der [Changelog](CHANGELOG.md).
+**Dokumentationsstand: 3. Dezember 2026 (gemergter Stand bis 3.12.; kein eigener Geräte- oder Produktionstest).** Für den tagesaktuellen Code- und Freigabestatus gelten die [Pull Requests](../../pulls) und der [Changelog](CHANGELOG.md).
 
 | Thema | Nachgewiesener Stand / Grenze |
 | :--- | :--- |
@@ -64,9 +64,11 @@ Am Beispiel des Hochschulgebäudes **D21** entwickeln wir einen Prototyp, der Ge
 
 **Update 01.12.:** [#330](../../pull/330) verbessert nachvollziehbare KI-Antworten und Sensorbezug; [#331](../../pull/331) und [#333](../../pull/333) integrieren das neue Logo in Web und Landingpage. [#332](../../pull/332) trennt Raumklima von der Übersicht, [#334](../../pull/334) korrigiert den Raumkartenstatus bei fehlenden Einzelwerten und [#335](../../pull/335) liest ältere D21-Messwerte aus dem Vilisto-Archiv. [#336](../../pull/336) ergänzt die Arbeitsdokumentation und den Statusbericht für den 04.12. Laut Bericht ist das Kontolimit von 20.000 Messdatensätzen ein offener Betriebsblocker für ESP32-Daten. Die offenen PRs #337–#339 sind nicht als gemergte Funktionen gewertet.
 
+**Update 03.12.:** [#341](../../pull/341) und [#342](../../pull/342) ergänzen Bodenfeuchte im Web-Dashboard und BIM-Raumpopup (Warnung unter 40 %, kritisch unter 30 % als Standard). Firmware und Tests sind vorhanden; Hardware- und Browserabnahme bleiben offen. App-Endpunkte mit festem Metrik-Enum schließen Bodenfeuchte weiterhin aus. [#343](../../pull/343) behebt das ESP32-Kontolimit im Quellcode durch ein separates Messwertarchiv und eine auf 24 Stunden begrenzte Anzeige mit Erhalt des neuesten Sensorwerts. Laut PR 342 Backend-Tests bestanden, zwei übersprungen. Seit 27.11. abgelehnte Werte sind nicht wiederherstellbar. Produktivmigration, neue Messwertannahme und Archivverlauf sind noch nachzuweisen.
+
 ### 🎯 Aktuelle Prioritäten
 
-**Vor der Vorführung am 04.12.:** D21-Livewerte und Archivverlauf, Datenrechte, ESP32-Speicherlimit und iPhone-Demo prüfen. Danach Revit-Übergabe, wissenschaftliche Gegenprüfung (M3) und Abgabedokumentation (M4). Fehlende Sitzungsnachweise vom 10.11. (Freigabe) und 23.11. (Durchführung/Absage) bleiben offen, auch wenn zugehörige Issues geschlossen wurden.
+**Vor der Vorführung am 04.12.:** D21-Livewerte und Archivverlauf, Datenrechte, ESP32-Archivmigration und erneute Messwertannahme nach #343 sowie iPhone-Demo prüfen. Danach Revit-Übergabe, wissenschaftliche Gegenprüfung (M3) und Abgabedokumentation (M4). Fehlende Sitzungsnachweise vom 10.11. (Freigabe) und 23.11. (Durchführung/Absage) bleiben offen, auch wenn zugehörige Issues geschlossen wurden.
 
 
 1. **P1 · [#243](../../issues/243)** – nach Kalender-Entfernung/Wiederherstellung Produktivmigration, Backups, Terminbestand und Regressionstests nachweisbar prüfen; kein Datenverlust behauptet.
