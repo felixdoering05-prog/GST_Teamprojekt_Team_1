@@ -4,7 +4,7 @@ const express=require('express');
 const {randomBytes,randomUUID,createHash}=require('node:crypto');
 const {accessibleBuilding}=require('./collaboration');
 const {service}=require('./twin');
-const {METRIC_META}=require('./twin/thresholdRules');
+const {METRIC_META,ALL_METRIC_META}=require('./twin/thresholdRules');
 const {validateRoom}=require('./equipment');
 const {haRoomClimate}=require('./ha-import');
 const {spaceFinder}=require('./room-lighting');
@@ -19,8 +19,9 @@ async function initSensorDevices(db){await db.query(`CREATE TABLE IF NOT EXISTS 
  await db.query('ALTER TABLE app_sensor_devices ADD COLUMN IF NOT EXISTS revision INTEGER NOT NULL DEFAULT 0');
 }
 // simulation: synthetische Werte (Demo). bme280: echte Temperatur/Feuchte, kein CO2-Sensor.
-const HARDWARE={simulation:{source:'demo',metrics:['temperature','humidity','co2'],label:'ESP32-S3 SIMULATION'},bme280:{source:'real',metrics:['temperature','humidity'],label:'ESP32 + BME280'}};
-const RANGES={temperature:[-40,85],humidity:[0,100],co2:[250,10000]};
+// soil_moisture: kapazitiver Bodenfeuchtesensor (z. B. v2.0) für Pflanzen, Wert in % (am Gerät kalibriert).
+const HARDWARE={simulation:{source:'demo',metrics:['temperature','humidity','co2'],label:'ESP32-S3 SIMULATION'},bme280:{source:'real',metrics:['temperature','humidity'],label:'ESP32 + BME280'},soil_moisture:{source:'real',metrics:['soil_moisture'],label:'ESP32 + Bodenfeuchtesensor'}};
+const RANGES={temperature:[-40,85],humidity:[0,100],co2:[250,10000],soil_moisture:[0,100]};
 const rejectInput=(reason,status,message)=>{throw Object.assign(Error(message),{reason,status});};
 const hardwareOf=d=>HARDWARE[d.hardware]?HARDWARE[d.hardware]:HARDWARE.simulation;
 const publicDevice=d=>({id:d.id,building_id:d.building_id,hardware:d.hardware||'simulation',source:hardwareOf(d).source,room:d.room_label||null,document_id:d.document_id??null,space_id:d.space_id??null,revision:d.revision||0,last_at:d.last_at?new Date(d.last_at).toISOString():null});
@@ -71,11 +72,12 @@ function sensorDevicesRouter(db,requireAccount){
    if(d.revision!==b.revision){await c.query('ROLLBACK');return res.status(409).json({error:'Gerät inzwischen geändert. Bitte neu laden.'});}
    const api=service(c,d.user_id).entities;let sensors=d.sensors,hardware=d.hardware||'simulation';
    if(b.hardware&&b.hardware!==hardware){
-    if(b.hardware!=='bme280'){await c.query('ROLLBACK');return bad('Ein echtes Gerät kann nicht zurück auf Simulation gestellt werden.');}
+    if(HARDWARE[b.hardware].source!=='real'){await c.query('ROLLBACK');return bad('Ein echtes Gerät kann nicht zurück auf Simulation gestellt werden.');}
+    if(hardware!=='simulation'){await c.query('ROLLBACK');return bad('Ein echtes Gerät kann nicht auf eine andere Hardware umgestellt werden. Bitte ein neues Gerät anlegen.');}
     // Neue, echte Sensoren anlegen; alte Simulationswerte bleiben als Demo getrennt erhalten.
-    sensors={};const hw=HARDWARE.bme280;
-    for(const metric of hw.metrics){const s=await api.Sensor.create({name:'ESP32 '+METRIC_META[metric].label,sensor_code:'ESP-'+d.id.slice(0,8)+'-'+metric+'-real',metric,unit:METRIC_META[metric].unit,building_id:String(d.building_id),source:'real',status:'aktiv',hardware_type:hw.label});sensors[metric]=s.id;}
-    hardware='bme280';
+    sensors={};const hw=HARDWARE[b.hardware];
+    for(const metric of hw.metrics){const s=await api.Sensor.create({name:'ESP32 '+ALL_METRIC_META[metric].label,sensor_code:'ESP-'+d.id.slice(0,8)+'-'+metric+'-real',metric,unit:ALL_METRIC_META[metric].unit,building_id:String(d.building_id),source:'real',status:'aktiv',hardware_type:hw.label});sensors[metric]=s.id;}
+    hardware=b.hardware;
    }
    let room={document_id:d.document_id,space_id:d.space_id,room_label:d.room_label};
    if(placing){
@@ -85,7 +87,7 @@ function sensorDevicesRouter(db,requireAccount){
    // Raum-Datensatz (echt) für IFC-Zuordnung, damit Heatmap/Raumtemperaturen die Werte finden.
    if(room.document_id&&HARDWARE[hardware].source==='real'){
     const record=await ifcRoomRecord(c,api,d.building_id,room.document_id,room.space_id,room.room_label);
-    for(const id of Object.values(sensors))await api.Sensor.update(id,{room_id:record.id,name:room.room_label.split(' · ').pop()+' '+METRIC_META[Object.keys(sensors).find(k=>sensors[k]===id)].label});
+    for(const id of Object.values(sensors))await api.Sensor.update(id,{room_id:record.id,name:room.room_label.split(' · ').pop()+' '+ALL_METRIC_META[Object.keys(sensors).find(k=>sensors[k]===id)].label});
    }
    const row=(await c.query('UPDATE app_sensor_devices SET hardware=$2,sensors=$3,document_id=$4,space_id=$5,room_label=$6,revision=revision+1,last_key=NULL,last_hash=NULL WHERE id=$1 RETURNING *',[d.id,hardware,JSON.stringify(sensors),room.document_id,room.space_id,room.room_label])).rows[0];
    await c.query('COMMIT');res.json(publicDevice(row));
@@ -122,7 +124,8 @@ function sensorDevicesRouter(db,requireAccount){
   const rooms=[];
   for(const d of devices){
    const hw=hardwareOf(d),values=[];
-   for(const metric of hw.metrics){
+   // Nur Messgrößen, die auch die iPhone-App kennt (Bodenfeuchte erscheint nur im Web-Dashboard).
+   for(const metric of hw.metrics.filter(k=>METRIC_META[k])){
     const m=(await db.query("SELECT data FROM app_twin_records WHERE user_id=$1 AND entity='Measurement' AND data->>'sensor_id'=$2 AND data->>'building_id'=$3 AND data->>'source'=$4 ORDER BY created_at DESC,id DESC LIMIT 1",[building.user_id,d.sensors?.[metric]||'',String(building.id),hw.source])).rows[0]?.data;
     if(m&&typeof m.value==='number'&&Number.isFinite(m.value))values.push({metric,label:METRIC_META[metric].label,value:m.value,unit:METRIC_META[metric].unit,sensor_id:d.sensors[metric],measured_at:new Date(m.measured_at).toISOString()});
    }
@@ -216,7 +219,7 @@ function sensorDevicesRouter(db,requireAccount){
    const hw=hardwareOf(d);
    if(hw.metrics.some(k=>typeof b[k]!=='number')||Object.keys(b).some(k=>k!=='request_key'&&!hw.metrics.includes(k))){await c.query('ROLLBACK');return res.status(400).json({error:`Dieses Gerät sendet genau: ${hw.metrics.join(', ')}.`});}
    const api=service(c,d.user_id).entities,now=new Date().toISOString();
-   for(const metric of hw.metrics){const s=(await api.Sensor.filter({id:d.sensors[metric]},{limit:1})).items[0];if(!s)rejectInput('sensor_missing',409,'Ein Sensor dieses Geräts fehlt. Bitte das Gerät neu einrichten.');if(s.building_id!==String(d.building_id)||s.source!==hw.source||s.metric!==metric)rejectInput('sensor_mapping',409,'Die Sensorzuordnung dieses Geräts passt nicht mehr. Bitte das Gerät neu einrichten.');await api.Measurement.create({building_id:String(d.building_id),...(s.room_id?{room_id:s.room_id}:{}),sensor_id:s.id,sensor_code:s.sensor_code,metric,value:b[metric],unit:METRIC_META[metric].unit,source:hw.source,quality:'ok',measured_at:now});}
+   for(const metric of hw.metrics){const s=(await api.Sensor.filter({id:d.sensors[metric]},{limit:1})).items[0];if(!s)rejectInput('sensor_missing',409,'Ein Sensor dieses Geräts fehlt. Bitte das Gerät neu einrichten.');if(s.building_id!==String(d.building_id)||s.source!==hw.source||s.metric!==metric)rejectInput('sensor_mapping',409,'Die Sensorzuordnung dieses Geräts passt nicht mehr. Bitte das Gerät neu einrichten.');await api.Measurement.create({building_id:String(d.building_id),...(s.room_id?{room_id:s.room_id}:{}),sensor_id:s.id,sensor_code:s.sensor_code,metric,value:b[metric],unit:ALL_METRIC_META[metric].unit,source:hw.source,quality:'ok',measured_at:now});}
    await c.query('UPDATE app_sensor_devices SET last_key=$2,last_hash=$3,last_at=now() WHERE id=$1',[d.id,b.request_key,digest]);await c.query('COMMIT');res.status(201).json({imported:hw.metrics.length,source:hw.source});setTimeout(()=>require('./automations').evaluateAutomations(db,d.building_id).catch(()=>{}),200).unref?.();
   }catch(e){await c.query('ROLLBACK');
    // Bekannte Gründe dem Gerät nennen und kurz protokollieren (ohne Messwerte, Token oder Kennungen), statt nur „500“.

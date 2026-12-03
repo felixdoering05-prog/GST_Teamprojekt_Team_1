@@ -1,9 +1,9 @@
-import { Thermometer, Wind, Droplets } from 'lucide-react';
+import { Thermometer, Wind, Droplets, Sprout } from 'lucide-react';
 import StatusChip from '@/components/StatusChip';
 import { formatNumber, metric } from '@/lib/metrics';
 import { statusFromReadings } from '@/lib/roomMetrics';
 
-const ICONS = { temperature: Thermometer, co2: Wind, humidity: Droplets };
+const ICONS = { temperature: Thermometer, co2: Wind, humidity: Droplets, soil_moisture: Sprout };
 
 const VALUE_TONE = {
   ok: 'text-foreground',
@@ -36,7 +36,7 @@ export default function RoomStatusCard({ room, floorLabel, readings, onClick }) 
         <span className="tabular">{room.area_m2 ? `${room.area_m2} m²` : '–'}</span>
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className={`mt-4 grid gap-2 ${Object.keys(readings || {}).length > 3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
         {Object.keys(readings || {}).map((key) => {
           const m = metric(key);
           const Icon = ICONS[key];

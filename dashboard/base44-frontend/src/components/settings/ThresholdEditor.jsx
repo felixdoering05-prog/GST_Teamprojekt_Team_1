@@ -3,7 +3,7 @@ import { Save, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { base44 } from '@/api/base44Client';
-import { METRICS, METRIC_KEYS } from '@/lib/metrics';
+import { METRICS, ALL_METRIC_KEYS as METRIC_KEYS } from '@/lib/metrics';
 
 const FIELDS = [
   { key: 'warning_min', label: 'Warnung ab' },

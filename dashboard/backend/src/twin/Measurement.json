@@ -19,7 +19,8 @@
       "enum": [
         "temperature",
         "co2",
-        "humidity"
+        "humidity",
+        "soil_moisture"
       ]
     },
     "value": {

@@ -20,7 +20,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { base44, request } from '@/api/base44Client';
 import useD21Data, { SERIES_HOURS } from '@/hooks/useD21Data';
 import { useWorkspaceView } from '@/hooks/useWorkspaceView';
-import { METRIC_KEYS, metric as metricDef } from '@/lib/metrics';
+import { METRIC_KEYS, PLANT_METRIC_KEYS, metricKeysFor, metric as metricDef } from '@/lib/metrics';
 import { readingsForRoom, roomSeries, seriesByHour } from '@/lib/roomMetrics';
 import { useAppearance } from '@/lib/Appearance';
 
@@ -184,7 +184,7 @@ export default function Sensors() {
           {view === 'verlaeufe' && <div className="space-y-1.5 sm:col-span-2">
             <p className="text-xs font-medium text-foreground">Messgröße im Verlauf</p>
             <div className="flex flex-wrap gap-2">
-              {METRIC_KEYS.map((key) => {
+              {[...METRIC_KEYS, ...PLANT_METRIC_KEYS.filter(key => data.series.some(reading => reading.metric === key))].map((key) => {
                 const active = metricKey === key;
                 return (
                   <button
@@ -210,7 +210,7 @@ export default function Sensors() {
       {view === 'verlaeufe' && !data.loading && !data.error && data.sensors.length > 0 && (
         <>
           {selectedRoom && <section className="grid gap-4 lg:grid-cols-3">
-            {METRIC_KEYS.map((key) => (
+            {metricKeysFor(readings).map((key) => (
               <MetricTile key={key} metricKey={key} reading={readings[key]} threshold={data.thresholds[key]} points={roomSeries(selectedRoom, data.sensors, data.series, key)} />
             ))}
           </section>}

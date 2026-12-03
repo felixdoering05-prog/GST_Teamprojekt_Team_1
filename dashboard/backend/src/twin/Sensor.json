@@ -21,7 +21,8 @@
       "enum": [
         "temperature",
         "co2",
-        "humidity"
+        "humidity",
+        "soil_moisture"
       ],
       "description": "Messgr\u00f6\u00dfe: Temperatur, CO\u2082 oder Luftfeuchte"
     },

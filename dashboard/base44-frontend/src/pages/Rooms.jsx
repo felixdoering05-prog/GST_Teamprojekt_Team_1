@@ -31,7 +31,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useBuildingSelection } from '@/hooks/useBuildingSelection';
 import { useBuildingScope } from '@/hooks/useBuildingScope';
 import { readingsForRoom, roomSeries } from '@/lib/roomMetrics';
-import { METRIC_KEYS } from '@/lib/metrics';
+import { ALL_METRIC_KEYS } from '@/lib/metrics';
 
 const LIST_VIEWS = [
   { value: 'gebaeude', label: 'Gebäude und Gruppen', icon: Building2 },
@@ -184,7 +184,7 @@ function RoomDetails({ building, roomID, close }) {
   const room = allowed && data.rooms.find(row => String(row.id) === roomID);
   const floor = data.floors.find(row => row.id === room?.floor_id);
   const readings = room ? readingsForRoom(room, data.sensors, data.latest, data.thresholds) : {};
-  const pointsByMetric = room ? Object.fromEntries(METRIC_KEYS.map(metric => [metric, roomSeries(room, data.sensors, data.series, metric)])) : {};
+  const pointsByMetric = room ? Object.fromEntries(ALL_METRIC_KEYS.map(metric => [metric, roomSeries(room, data.sensors, data.series, metric)])) : {};
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto">
       <DialogTitle>Raumdetail</DialogTitle>

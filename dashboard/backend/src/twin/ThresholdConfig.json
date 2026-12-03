@@ -7,7 +7,8 @@
       "enum": [
         "temperature",
         "co2",
-        "humidity"
+        "humidity",
+        "soil_moisture"
       ],
       "description": "Messgr\u00f6\u00dfe, auf die sich die Grenzwerte beziehen"
     },

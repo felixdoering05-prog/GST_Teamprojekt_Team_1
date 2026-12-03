@@ -3,6 +3,16 @@
 
 export const METRIC_KEYS = ['temperature', 'co2', 'humidity'];
 
+// Pflanzen-Messgrößen (z. B. Bodenfeuchte der Minze in der Küche). Erscheinen nur in Räumen,
+// in denen ein solcher Sensor zugeordnet ist – leere Kacheln für alle anderen Räume vermeiden.
+export const PLANT_METRIC_KEYS = ['soil_moisture'];
+export const ALL_METRIC_KEYS = [...METRIC_KEYS, ...PLANT_METRIC_KEYS];
+
+/** Klima-Messgrößen plus vorhandene Pflanzen-Messgrößen eines Raums (aus readingsForRoom). */
+export function metricKeysFor(readings) {
+  return [...METRIC_KEYS, ...PLANT_METRIC_KEYS.filter((key) => readings?.[key])];
+}
+
 export const METRICS = {
   temperature: {
     key: 'temperature',
@@ -31,6 +41,15 @@ export const METRICS = {
     icon: 'Droplets',
     color: '#7c3aed',
   },
+  soil_moisture: {
+    key: 'soil_moisture',
+    label: 'Bodenfeuchte',
+    short: 'Boden',
+    unit: '%',
+    decimals: 0,
+    icon: 'Sprout',
+    color: '#16a34a',
+  },
 };
 
 // Vorbelegte Grenzwerte (Komfortbereich). Können unter „Daten & Einstellungen“ geändert werden.
@@ -38,6 +57,8 @@ export const DEFAULT_THRESHOLDS = {
   temperature: { warning_min: 19, warning_max: 26, critical_min: 16, critical_max: 28 },
   co2: { warning_min: null, warning_max: 1000, critical_min: null, critical_max: 1500 },
   humidity: { warning_min: 30, warning_max: 60, critical_min: 25, critical_max: 70 },
+  // Unter 40 % gelb, unter 30 % rot: Pflanze gießen.
+  soil_moisture: { warning_min: 40, warning_max: null, critical_min: 30, critical_max: null },
 };
 
 export const LEVELS = {
