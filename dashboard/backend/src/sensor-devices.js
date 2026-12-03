@@ -9,6 +9,7 @@ const {validateRoom}=require('./equipment');
 const {haRoomClimate}=require('./ha-import');
 const {spaceFinder}=require('./room-lighting');
 const {can}=require('./team-permissions');
+const {archiveSample,trimDisplay}=require('./sensor-archive');
 const hash=v=>createHash('sha256').update(v).digest('hex');
 async function initSensorDevices(db){await db.query(`CREATE TABLE IF NOT EXISTS app_sensor_devices(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,building_id INTEGER NOT NULL REFERENCES app_buildings(id) ON DELETE CASCADE,token_hash TEXT UNIQUE NOT NULL,sensors JSONB NOT NULL,last_key TEXT,last_hash TEXT,last_at TIMESTAMPTZ,revoked BOOLEAN NOT NULL DEFAULT false,created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
  // Echte Hardware und Zuordnung zu einem IFC-Raum (Dokument + IfcSpace-Express-ID).
@@ -225,7 +226,19 @@ function sensorDevicesRouter(db,requireAccount){
    const hw=hardwareOf(d);
    if(hw.metrics.some(k=>typeof b[k]!=='number')||Object.keys(b).some(k=>k!=='request_key'&&!hw.metrics.includes(k))){await c.query('ROLLBACK');return res.status(400).json({error:`Dieses Gerät sendet genau: ${hw.metrics.join(', ')}.`});}
    const api=service(c,d.user_id).entities,now=new Date().toISOString();
-   for(const metric of hw.metrics){const s=(await api.Sensor.filter({id:d.sensors[metric]},{limit:1})).items[0];if(!s)rejectInput('sensor_missing',409,'Ein Sensor dieses Geräts fehlt. Bitte das Gerät neu einrichten.');if(s.building_id!==String(d.building_id)||s.source!==hw.source||s.metric!==metric)rejectInput('sensor_mapping',409,'Die Sensorzuordnung dieses Geräts passt nicht mehr. Bitte das Gerät neu einrichten.');await api.Measurement.create({building_id:String(d.building_id),...(s.room_id?{room_id:s.room_id}:{}),sensor_id:s.id,sensor_code:s.sensor_code,metric,value:b[metric],unit:ALL_METRIC_META[metric].unit,source:hw.source,quality:'ok',measured_at:now});}
+   const checked=[];
+   for(const metric of hw.metrics){const s=(await api.Sensor.filter({id:d.sensors[metric]},{limit:1})).items[0];if(!s)rejectInput('sensor_missing',409,'Ein Sensor dieses Geräts fehlt. Bitte das Gerät neu einrichten.');if(s.building_id!==String(d.building_id)||s.source!==hw.source||s.metric!==metric)rejectInput('sensor_mapping',409,'Die Sensorzuordnung dieses Geräts passt nicht mehr. Bitte das Gerät neu einrichten.');checked.push([metric,s]);}
+   // Erst Platz im Anzeigefenster schaffen, dann speichern. Das Archiv erhält jeden Wert, auch wenn das Konto-Limit
+   // den Anzeigedatensatz verhindert; so geht kein Messwert mehr verloren.
+   await trimDisplay(c,checked.map(([,s])=>s.id));
+   // Anzeige: alle Werte des Pakets oder keiner. Archiv: immer alle.
+   let twinIDs={};
+   await c.query('SAVEPOINT display');
+   try{
+    for(const [metric,s] of checked)twinIDs[metric]=(await api.Measurement.create({building_id:String(d.building_id),...(s.room_id?{room_id:s.room_id}:{}),sensor_id:s.id,sensor_code:s.sensor_code,metric,value:b[metric],unit:ALL_METRIC_META[metric].unit,source:hw.source,quality:'ok',measured_at:now})).id;
+    await c.query('RELEASE SAVEPOINT display');
+   }catch(e){if(e.status!==413)throw e;await c.query('ROLLBACK TO SAVEPOINT display');twinIDs={};console.error('Sensor input display skipped:','account_limit');}
+   for(const [metric,s] of checked)await archiveSample(c,{userID:d.user_id,buildingID:d.building_id,sensorID:s.id,metric,value:b[metric],source:hw.source,measuredAt:now,twinID:twinIDs[metric]??null});
    await c.query('UPDATE app_sensor_devices SET last_key=$2,last_hash=$3,last_at=now() WHERE id=$1',[d.id,b.request_key,digest]);await c.query('COMMIT');res.status(201).json({imported:hw.metrics.length,source:hw.source});setTimeout(()=>require('./automations').evaluateAutomations(db,d.building_id).catch(()=>{}),200).unref?.();
   }catch(e){await c.query('ROLLBACK');
    // Bekannte Gründe dem Gerät nennen und kurz protokollieren (ohne Messwerte, Token oder Kennungen), statt nur „500“.

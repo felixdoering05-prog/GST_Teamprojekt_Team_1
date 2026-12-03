@@ -237,6 +237,8 @@ function twinRouter(db,requireAccount) {
     const first=(await db.query(`SELECT least((SELECT min((r.data->>'measured_at')::timestamptz) FROM app_twin_records r
      JOIN app_buildings b ON b.id::text=r.data->>'building_id' AND b.user_id=r.user_id
      WHERE r.entity='Measurement' AND b.id=ANY($1::integer[]) AND COALESCE(r.data->>'quality','ok')='ok'),
+     (SELECT min(a.measured_at) FROM app_sensor_samples a JOIN app_buildings b ON b.id=a.building_id AND b.user_id=a.user_id
+      WHERE a.twin_id IS NULL AND b.id=ANY($1::integer[])),
      (SELECT min(v.measured_at) FROM app_vilisto_samples v WHERE v.twin_id IS NULL AND v.building_id=ANY($1::integer[]))) AS first`,[ids])).rows[0]?.first;
     const limit=end.getTime()-5*365*86400000;
     if(first)start=new Date(Math.max(Math.floor(new Date(first).getTime()/86400000)*86400000,limit));
@@ -249,6 +251,11 @@ function twinRouter(db,requireAccount) {
     FROM app_twin_records r JOIN app_buildings b ON b.id::text=r.data->>'building_id' AND b.user_id=r.user_id
     WHERE r.entity='Measurement' AND b.id=ANY($1::integer[])
       AND COALESCE(r.data->>'quality','ok')='ok'
+    UNION ALL
+    -- Archivierte Gerätewerte ohne Anzeigedatensatz (älter als das Anzeigefenster); nur für Verlauf und Zählung.
+    SELECT 'archive-'||a.id,jsonb_build_object('source',a.source),a.measured_at,a.metric,a.value,NULL
+    FROM app_sensor_samples a JOIN app_buildings b ON b.id=a.building_id AND b.user_id=a.user_id
+    WHERE a.twin_id IS NULL AND b.id=ANY($1::integer[]) AND a.measured_at BETWEEN $3 AND $4
     UNION ALL
     -- Vilisto-Thermostate: Die Anzeige hält nur die neuesten Werte (max. 6.000), das Archiv alle.
     -- Nur Archivwerte ohne Anzeigedatensatz, damit nichts doppelt zählt; nur für Verlauf und Zählung.

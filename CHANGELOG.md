@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 3. Dezember 2026 – Gerätewerte gehen am Konto-Limit nicht mehr verloren
+
+- Jeder Wert eines ESP32-Geräts (BME280, Bodenfeuchte, Simulation) landet zusätzlich in der neuen Tabelle `app_sensor_samples` ohne Datensatz-Limit. Die normale Anzeige hält nur die letzten 24 Stunden und je Sensor mindestens den neuesten Wert. Bisher füllten zwei ESP32 mit je 2.880 Werten am Tag das Prototyp-Limit von 20.000 Datensätzen in wenigen Tagen; danach wurde jedes Paket abgelehnt, auch das eines neuen Sensors. Ist das Limit trotzdem erreicht, landet das Paket nur im Archiv statt verworfen zu werden.
+- Beim ersten Start werden vorhandene Gerätewerte ins Archiv übernommen und die Anzeige gekürzt. Der Raumklima-Verlauf im Web und „Raumklima live“ (iPhone, 7 Tage) lesen ältere Werte aus dem Archiv. Werte, die seit dem 27.11. abgelehnt wurden, sind nicht wiederherstellbar.
+
 ## 3. Dezember 2026 – Bodenfeuchte im BIM-Viewer
 
 - Im BIM-Viewer zeigt das Raum-Popup der Küche (bzw. des zugeordneten IFC-Raums) jetzt auch die **Bodenfeuchte**. Ist sie kritisch (Standard: unter 30 %), wird das Popup rot und zeigt „Zu trocken – bitte gießen“. Bewertet wird nach den eigenen Grenzwerten des Gebäudes.
