@@ -346,6 +346,11 @@ html[data-theme="dark"], [data-theme="dark"] .bim-presentation {
 .sensor-popup.stale { background: #5a6068ee; border-color: #c7cbd1; }
 .sensor-popup.stale::after { border-top-color: #5a6068ee; }
 .sensor-popup.stale .sensor-badge { background: #c7cbd1; color: #2f3338; }
+.sensor-popup.dry { background: #b91c1cee; border-color: #fca5a5; }
+.sensor-popup.dry::after { border-top-color: #b91c1cee; }
+.sensor-popup.dry::before { background: #fca5a5; box-shadow: 0 0 0 3px #fca5a555; }
+.sensor-values .sensor-dry b { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.sensor-dry-hint { display: block; margin-top: 4px; font-size: 10px; font-weight: 600; color: #fee2e2; }
 @keyframes sensor-float { 0%, 100% { margin-top: 0; } 50% { margin-top: -4px; } }
 @media (prefers-reduced-motion: reduce) { .sensor-popup { animation: none; } }
 .dashboard-presentation .sensor-popup { min-width: 0; padding: 6px 9px; }

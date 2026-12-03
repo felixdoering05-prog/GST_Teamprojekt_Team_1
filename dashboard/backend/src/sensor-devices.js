@@ -4,7 +4,7 @@ const express=require('express');
 const {randomBytes,randomUUID,createHash}=require('node:crypto');
 const {accessibleBuilding}=require('./collaboration');
 const {service}=require('./twin');
-const {METRIC_META,ALL_METRIC_META}=require('./twin/thresholdRules');
+const {METRIC_META,ALL_METRIC_META,mergeThresholds,evaluateValue}=require('./twin/thresholdRules');
 const {validateRoom}=require('./equipment');
 const {haRoomClimate}=require('./ha-import');
 const {spaceFinder}=require('./room-lighting');
@@ -124,10 +124,10 @@ function sensorDevicesRouter(db,requireAccount){
   const rooms=[];
   for(const d of devices){
    const hw=hardwareOf(d),values=[];
-   // Nur Messgrößen, die auch die iPhone-App kennt (Bodenfeuchte erscheint nur im Web-Dashboard).
-   for(const metric of hw.metrics.filter(k=>METRIC_META[k])){
+   // Alle Messgrößen des Geräts, auch Bodenfeuchte: Die App dekodiert metric im Overlay als Text.
+   for(const metric of hw.metrics){
     const m=(await db.query("SELECT data FROM app_twin_records WHERE user_id=$1 AND entity='Measurement' AND data->>'sensor_id'=$2 AND data->>'building_id'=$3 AND data->>'source'=$4 ORDER BY created_at DESC,id DESC LIMIT 1",[building.user_id,d.sensors?.[metric]||'',String(building.id),hw.source])).rows[0]?.data;
-    if(m&&typeof m.value==='number'&&Number.isFinite(m.value))values.push({metric,label:METRIC_META[metric].label,value:m.value,unit:METRIC_META[metric].unit,sensor_id:d.sensors[metric],measured_at:new Date(m.measured_at).toISOString()});
+    if(m&&typeof m.value==='number'&&Number.isFinite(m.value))values.push({metric,label:ALL_METRIC_META[metric].label,value:m.value,unit:ALL_METRIC_META[metric].unit,sensor_id:d.sensors[metric],measured_at:new Date(m.measured_at).toISOString()});
    }
    const latest=values.reduce((t,v)=>v.measured_at>t?v.measured_at:t,'');
    rooms.push({space_id:d.space_id,room:d.room_label,device_id:d.id,source:hw.source,hardware:d.hardware||'simulation',values,updated_at:latest||null,stale:!latest||Date.now()-Date.parse(latest)>180000});
@@ -157,11 +157,11 @@ function sensorDevicesRouter(db,requireAccount){
     const sensors=(await db.query("SELECT id,data FROM app_twin_records WHERE user_id=$1 AND entity='Sensor' AND data->>'room_id'=$2 AND coalesce(data->>'status','aktiv')='aktiv' AND coalesce(data->>'building_id',$3)=$3 ORDER BY created_at,id LIMIT 10",[building.user_id,room.id,String(building.id)])).rows;
     const sensorValues=[];
     for(const sensor of sensors){
-     const metric=sensor.data.metric;if(!METRIC_META[metric]||revoked.has(sensor.id))continue;
+     const metric=sensor.data.metric;if(!ALL_METRIC_META[metric]||revoked.has(sensor.id))continue;
      // Ohne Gebäudefilter: Sensoren, die erst nachträglich einem Gebäude zugeordnet wurden, haben ältere Werte ohne building_id.
      const v=(await db.query("SELECT data FROM app_twin_records WHERE user_id=$1 AND entity='Measurement' AND data->>'sensor_id'=$2 ORDER BY created_at DESC,id DESC LIMIT 1",[building.user_id,sensor.id])).rows[0]?.data;
      if(!v||typeof v.value!=='number'||!Number.isFinite(v.value)||!Date.parse(v.measured_at))continue;
-     const value={metric,label:METRIC_META[metric].label,value:v.value,unit:METRIC_META[metric].unit,measured_at:new Date(v.measured_at).toISOString(),source:v.source==='real'?'real':'demo',sensor_id:sensor.id,sensor_name:String(sensor.data.name||sensor.data.sensor_code||METRIC_META[metric].label).slice(0,100),...(vilisto.has(sensor.id)?{provider:'vilisto'}:{})};
+     const value={metric,label:ALL_METRIC_META[metric].label,value:v.value,unit:ALL_METRIC_META[metric].unit,measured_at:new Date(v.measured_at).toISOString(),source:v.source==='real'?'real':'demo',sensor_id:sensor.id,sensor_name:String(sensor.data.name||sensor.data.sensor_code||METRIC_META[metric].label).slice(0,100),...(vilisto.has(sensor.id)?{provider:'vilisto'}:{})};
      sensorValues.push(value);
     }
     const values=sensorValues;if(!values.length)continue;
@@ -199,7 +199,13 @@ function sensorDevicesRouter(db,requireAccount){
    const seen=new Set();
    for(const r of named){const space=spaces.get(r.gid);if(!space||seen.has(space))continue;seen.add(space);room_names.push({space_id:space,room:r.name.slice(0,100),room_id:r.id});}
   }
-  res.json({document_id:doc.id,generated_at:new Date().toISOString(),rooms:mergeRoomReadings(shown),room_names});
+  // Bewertung der Bodenfeuchte nach den Grenzwerten des Gebäudeeigentümers: Der Viewer färbt den Wert rot, wenn kritisch.
+  const merged=mergeRoomReadings(shown);
+  if(merged.some(r=>r.values.some(v=>!METRIC_META[v.metric]))){
+   const thresholds=mergeThresholds((await db.query("SELECT data FROM app_twin_records WHERE user_id=$1 AND entity='ThresholdConfig' ORDER BY created_at,id LIMIT 100",[building.user_id])).rows.map(r=>r.data));
+   for(const r of merged)for(const v of r.values)if(!METRIC_META[v.metric]){const level=evaluateValue(v.metric,v.value,thresholds)?.level;if(level)v.level=level;}
+  }
+  res.json({document_id:doc.id,generated_at:new Date().toISOString(),rooms:merged,room_names});
  }));
  r.delete('/sensor-devices/:device',requireAccount,wrap(async(req,res)=>{if(!can(req.buildingAccess,'sensors','edit'))return res.status(404).json({error:'Gerät nicht gefunden.'});await db.query('UPDATE app_sensor_devices SET revoked=true WHERE id=$1 AND building_id=$2',[req.params.device,req.buildingAccess.building_id]);res.json({ok:true});}));
  r.post('/sensor-input',wrap(async(req,res)=>{

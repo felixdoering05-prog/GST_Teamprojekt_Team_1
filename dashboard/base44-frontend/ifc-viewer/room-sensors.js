@@ -2,9 +2,18 @@ import * as THREE from 'three';
 
 // Messwert-Popups über IFC-Räumen (z. B. ESP32 + BME280 im Schlafzimmer). Die Werte lädt die
 // Web-Oberfläche angemeldet vom Server und schickt sie per postMessage; der Viewer zeigt sie nur an.
-const UNITS = { temperature: '°C', humidity: '%', co2: 'ppm' };
-const LABELS = { temperature: 'Temperatur', humidity: 'Luftfeuchte', co2: 'CO₂' };
-const DECIMALS = { temperature: 1, humidity: 0, co2: 0 };
+const UNITS = { temperature: '°C', humidity: '%', co2: 'ppm', soil_moisture: '%' };
+const LABELS = { temperature: 'Temperatur', humidity: 'Luftfeuchte', co2: 'CO₂', soil_moisture: 'Bodenfeuchte' };
+const DECIMALS = { temperature: 1, humidity: 0, co2: 0, soil_moisture: 0 };
+// Pflanze (z. B. Minze in der Küche) zu trocken: Server bewertet nach den Grenzwerten (level),
+// ohne Bewertung gilt der Standard „kritisch unter 30 %“.
+const SOIL_CRITICAL_BELOW = 30;
+
+/** True if a soil moisture value is critical (too dry). */
+export function isDry(v) {
+  if (v?.metric !== 'soil_moisture') return false;
+  return v.level ? v.level === 'critical' : v.value < SOIL_CRITICAL_BELOW;
+}
 
 /** Accepts only well-formed entries from the parent page. */
 export function sanitizeRoomSensors(list) {
@@ -14,8 +23,8 @@ export function sanitizeRoomSensors(list) {
     if (!Number.isInteger(item?.space_id) || item.space_id <= 0) continue;
     const values = (Array.isArray(item.values) ? item.values : [])
       .filter(v => Object.hasOwn(UNITS, v?.metric) && Number.isFinite(v.value))
-      .slice(0, 3)
-      .map(v => ({ metric: v.metric, value: v.value }));
+      .slice(0, 4)
+      .map(v => ({ metric: v.metric, value: v.value, ...(['ok', 'warning', 'critical'].includes(v.level) ? { level: v.level } : {}) }));
     if (!values.length) continue;
     const vilisto = item.values.some(v => v?.provider === 'vilisto');
     const room = typeof item.room === 'string' ? item.room.slice(0, 60) : '';
@@ -55,7 +64,8 @@ export function sanitizeRoomNames(list) {
 
 function popup({ title: name, sensor }, { rename, close }) {
   const box = document.createElement('div');
-  box.className = 'sensor-popup' + (sensor?.stale ? ' stale' : '') + (sensor ? '' : ' empty');
+  const dry = sensor?.values.some(isDry);
+  box.className = 'sensor-popup' + (sensor?.stale ? ' stale' : '') + (sensor ? '' : ' empty') + (dry ? ' dry' : '');
   const head = document.createElement('div'); head.className = 'sensor-head';
   const title = document.createElement('strong'); title.textContent = name;
   if (rename) {
@@ -81,11 +91,16 @@ function popup({ title: name, sensor }, { rename, close }) {
   const values = document.createElement('div'); values.className = 'sensor-values';
   for (const v of sensor.values) {
     const cell = document.createElement('span');
+    if (isDry(v)) cell.className = 'sensor-dry';
     const number = document.createElement('b'); number.textContent = formatValue(v);
     const label = document.createElement('small'); label.textContent = LABELS[v.metric];
     cell.append(number, label); values.append(cell);
   }
   box.append(values);
+  if (dry) {
+    const hint = document.createElement('small'); hint.className = 'sensor-dry-hint'; hint.textContent = 'Zu trocken – bitte gießen';
+    box.append(hint);
+  }
   if (sensor.updated_at) {
     const time = document.createElement('small'); time.className = 'sensor-time';
     time.textContent = 'Stand ' + new Date(sensor.updated_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });

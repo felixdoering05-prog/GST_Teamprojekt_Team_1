@@ -10,7 +10,9 @@ Klassischer ESP32 mit kapazitivem Bodenfeuchtesensor v2.0. Sendet alle 60 Sekund
 
 Die Grenzwerte lassen sich unter **Daten & Einstellungen → Grenzwerte → Bodenfeuchte** ändern.
 
-> **iPhone-App:** Bodenfeuchte wird bewusst nur im Web-Dashboard angezeigt. Die App dekodiert Messgrößen als festes Enum (`TelemetryMetric`) und würde Antworten mit unbekannten Messgrößen verwerfen. Die App-Endpunkte (`/telemetry`, `/telemetry/esp32`, `/telemetry/live`, `/sensor-overlay`) liefern `soil_moisture` deshalb nicht aus. Für eine App-Anzeige müsste zuerst `TelemetryMetric` erweitert werden.
+Im **BIM-Viewer** zeigt das Popup des zugeordneten IFC-Raums (Klick in die Küche) die Bodenfeuchte; bei kritischem Wert ist das Popup rot.
+
+> **iPhone-App:** Bodenfeuchte wird bewusst nur im Web-Dashboard angezeigt. Die App dekodiert Messgrößen als festes Enum (`TelemetryMetric`) und würde Antworten mit unbekannten Messgrößen verwerfen. Die App-Endpunkte (`/telemetry`, `/telemetry/esp32`, `/telemetry/live`, `/telemetry/room-temperatures`) liefern `soil_moisture` deshalb nicht aus. `/sensor-overlay` liefert sie, weil die App `metric` dort als Text dekodiert. Für eine App-Anzeige müsste zuerst `TelemetryMetric` erweitert werden.
 
 ## Verkabelung
 
