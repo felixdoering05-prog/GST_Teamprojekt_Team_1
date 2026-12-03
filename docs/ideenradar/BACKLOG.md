@@ -72,3 +72,5 @@ RADAR-005: [01.12.2026 17:02 · Modellursprung und AR-Unterbrechungen](berichte/
 [02.12.2026 16:56 · Wetter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-02-1656.md) – RADAR-003 und bewusst ausgelösten Wetterabruf weiterführen.
 
 [03.12.2026 09:05 · SwiftUI und Sensorik: keine neue Empfehlung](berichte/2026-12-03-0905.md) – RADAR-012 und RADAR-003 unverändert; HA-Dokumentationsstand 2026.12.0 beobachten.
+
+[03.12.2026 18:15 · IFC und Planimport: keine neue Empfehlung](berichte/2026-12-03-1815.md) – RADAR-001 und RADAR-005 weiterführen; verspäteter Abendlauf.
