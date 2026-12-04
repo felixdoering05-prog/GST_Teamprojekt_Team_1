@@ -39,6 +39,8 @@ Nur Recherche und Dokumentation. Keine App-/Serveränderungen, keine Paketinstal
 
 ## Berichtsindex – neueste zuerst
 
+- [04.12.2026 18:02 · Matter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-04-1802.md)
+
 - [04.12.2026 09:01 · APNs und Betrieb: keine neue Empfehlung](berichte/2026-12-04-0901.md)
 
 - [03.12.2026 18:15 · IFC und Planimport: keine neue Empfehlung](berichte/2026-12-03-1815.md)
