@@ -76,3 +76,5 @@ RADAR-005: [01.12.2026 17:02 · Modellursprung und AR-Unterbrechungen](berichte/
 [03.12.2026 18:15 · IFC und Planimport: keine neue Empfehlung](berichte/2026-12-03-1815.md) – RADAR-001 und RADAR-005 weiterführen; verspäteter Abendlauf.
 
 [04.12.2026 09:01 · APNs und Betrieb: keine neue Empfehlung](berichte/2026-12-04-0901.md) – vorhandene Payload- und Wiederherstellungsprüfungen weiterführen.
+
+[04.12.2026 18:02 · Matter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-04-1802.md) – bestehende Voraussetzungen und Mock-Prüfungen weiterführen; kein neuer Eintrag.
