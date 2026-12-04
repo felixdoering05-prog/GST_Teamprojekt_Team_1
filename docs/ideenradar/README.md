@@ -39,6 +39,20 @@ Nur Recherche und Dokumentation. Keine App-/Serveränderungen, keine Paketinstal
 
 ## Berichtsindex – neueste zuerst
 
+- [04.12.2026 18:02 · Matter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-04-1802.md)
+
+- [04.12.2026 09:01 · APNs und Betrieb: keine neue Empfehlung](berichte/2026-12-04-0901.md)
+
+- [03.12.2026 18:15 · IFC und Planimport: keine neue Empfehlung](berichte/2026-12-03-1815.md)
+
+- [03.12.2026 09:05 · SwiftUI und Sensorik: keine neue Empfehlung](berichte/2026-12-03-0905.md)
+
+- [02.12.2026 16:56 · Wetter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-02-1656.md)
+
+- [02.12.2026 09:04 · APNs und Wiederherstellung: keine neue Empfehlung](berichte/2026-12-02-0904.md)
+
+- [01.12.2026 17:02 · Modellursprung und AR-Unterbrechungen](berichte/2026-12-01-1702.md)
+
 - [01.12.2026 09:11 · SwiftUI und Sensorzustände: keine neue Empfehlung](berichte/2026-12-01-0911.md)
 
 - [30.11.2026 23:24 · IFC und Serverbetrieb: keine neue Empfehlung](berichte/2026-11-30-2324.md)

@@ -64,3 +64,17 @@ RADAR-003: [27.11.2026 09:06 · Energiekurven und Datenlücken](berichte/2026-11
 [30.11.2026 23:24 · IFC und Serverbetrieb: keine neue Empfehlung](berichte/2026-11-30-2324.md) – verspäteter Abendlauf, bestehende Prüfungen unverändert.
 
 [01.12.2026 09:11 · SwiftUI und Sensorzustände: keine neue Empfehlung](berichte/2026-12-01-0911.md) – RADAR-012 und RADAR-003 unverändert weiterführen.
+
+RADAR-005: [01.12.2026 17:02 · Modellursprung und AR-Unterbrechungen](berichte/2026-12-01-1702.md) – ergänzender Vergleich alter und neuer Mangelpunkte zu PR #337; keine neue ID.
+
+[02.12.2026 09:04 · APNs und Wiederherstellung: keine neue Empfehlung](berichte/2026-12-02-0904.md) – bestehende Datenschutz- und Betriebsprüfungen weiterführen.
+
+[02.12.2026 16:56 · Wetter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-02-1656.md) – RADAR-003 und bewusst ausgelösten Wetterabruf weiterführen.
+
+[03.12.2026 09:05 · SwiftUI und Sensorik: keine neue Empfehlung](berichte/2026-12-03-0905.md) – RADAR-012 und RADAR-003 unverändert; HA-Dokumentationsstand 2026.12.0 beobachten.
+
+[03.12.2026 18:15 · IFC und Planimport: keine neue Empfehlung](berichte/2026-12-03-1815.md) – RADAR-001 und RADAR-005 weiterführen; verspäteter Abendlauf.
+
+[04.12.2026 09:01 · APNs und Betrieb: keine neue Empfehlung](berichte/2026-12-04-0901.md) – vorhandene Payload- und Wiederherstellungsprüfungen weiterführen.
+
+[04.12.2026 18:02 · Matter und Werkzeugsteuerung: keine neue Empfehlung](berichte/2026-12-04-1802.md) – bestehende Voraussetzungen und Mock-Prüfungen weiterführen; kein neuer Eintrag.
