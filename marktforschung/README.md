@@ -1,5 +1,36 @@
 # Marktforschung – KI trifft Gebäude
 
+## 05.12.2026 – openMAINT: Open-Source-CAFM und IFC
+
+Quellenabruf 05.12.2026. Neu im geprüften Vergleich, keine heutige Markteinführung oder Preisänderung belegt. openMAINT 2.4 (CMDBuild 4.2) bietet Anlagenregister, vorbeugende und korrektive Wartung, Kosten- und Energieverwaltung, IFC-3D-Viewer und konfigurierbare IFC-Synchronisation (u. a. aus Revit). Zielgruppen: Gebäudebetreiber, Hochschulen, öffentliche Einrichtungen, Industrie. Web-Kern unter AGPL kostenlos verfügbar; mobile App, Self-Service-Portal und bestimmte Integrationsconnectoren sind nicht Open Source, kommerzielle Subscription auf Anfrage. Eigenbetrieb erfordert laut Hersteller mindestens 4 Kerne, 16 GB RAM und 150 GB Speicher. Native KI-Sprache, Live-GA und konkrete Energieoptimierung nicht bestätigt.
+
+Quellen: [Module](https://www.openmaint.org/en/product/modules), [BIM](https://www.openmaint.org/en/product/modules/gis-bim-support), [Version](https://www.openmaint.org/en/download/latest-version), [Lizenz](https://www.openmaint.org/en/download/license), [Services](https://www.openmaint.org/en/services).
+
+**Nala-Abgleich:** [Statusbericht auf main](../docs/statusbericht-2026-12-04.md) (Datenstand 01.12., Blob 2647f8c337bacc31c15a487818133f4174b33551) dokumentiert IFC, Gemini/ElevenLabs, 171 lesend angebundene Vilisto-Thermostate, Wartung und Energie; automatische Revit-Server-Synchronisation offen. [PR #337](../../pull/337) am 05.12. offen, D21-AR-Validierung ausstehend. Keine eigenen Laufzeittests. **Chance:** mobiler IFC-Raum–Messwert–Sprachdialog als messbarer Bedienvorteil. **Risiko:** kostenloser CAFM-Kern und etablierte IFC-Synchronisation; Selbsthosting kein USP. Pilot: identischen IFC-Import, Modelländerung, Wartungsauftrag und Raumabfrage vergleichen; Einrichtungszeit und Vollkosten inklusive Support, KI und Mobilzugang erfassen. Exklusiver USP nicht belegt.
+
+
+## 02.12.2026, morgens – SkySpark und Messwertqualität
+
+**SkyFoundry SkySpark** (neu im geprüften Vergleich, keine bestätigte Neueinführung): Gebäudebetreiber, FM, Energie- und Systemintegratoren; regelbasierte Analytik (Axon), über 500 Analysefunktionen laut Anbieter, semantische Project-Haystack-Tags, Zeitreihen, Energie-/Fehlerberichte, lokale/Edge-/Cloud-Installation. IFC-/Revit-Nativviewer und Sprachassistent nicht bestätigt. [Produkt](https://skyfoundry.com/product/), [EULA, Abschnitt 4](https://skyfoundry.com/file/125/SkySpark-EULA-Updated-2016-02-01.pdf): Lizenz nach Datenpunkten, nicht Geräten. [US-Händler](https://www.energycontrol.com/Shop-Categories/Building-Automation-and-Controls/SkySpark-Point-Pack): 100 Punkte 400 USD, 1.000 Punkte 3.200 USD; separates gehostetes Erstjahresangebot für 100 Punkte 2.650 USD. Keine deutschen Listenpreise, Steuern, Wartung oder vollständige Integrationskosten bestätigt. [UKGBC, Mai 2021](https://ukgbc.org/resources/analytics-to-detect-anomalies-with-smart-devices-and-building-equipment/) bestätigt historisch kapazitätsbasierte Dauerlizenz bzw. SaaS. Keine aktuelle Preisänderung belegt. Abruf aller Quellen 02.12.2026.
+
+**Nala-Abgleich:** [Antwortqualität](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/blob/main/docs/nala-antwortqualitaet.md), Blob 00c75e2df2104c45ba681588fe64cd05750556bb, direkt gelesen: serverseitige Messwertevidenz, sensorbezogene Trends statt vermischter Gebäudetrends, Qualitätsfilter, maximal 500 letzte Messpunkte, begrenzte Ergebnislisten (20 Analyse/10 Chat je Messgröße). Zwei synthetische Gemini-Proben laut Dokumentation; keine eigenen Laufzeittests. ElevenLabs-Agent muss separat aktualisiert werden. [vilisto-Doku](https://github.com/felixdoering05-prog/GST_Teamprojekt_Team_1/blob/main/docs/vilisto-anbindung.md), Blob eaf1ec9c8cd20d1fd994049e192b12f626e554f1: lesender Abruf, 171 Thermostate laut Team, Zeitstempelsemantik offen. Bei zwei separat lizenzierten Datenpunkten je Thermostat wären hypothetisch 342 Punkte zu kalkulieren; keine SkySpark-Integration getestet.
+
+**Chance:** IFC-Raumkontext mit überprüfbaren Messwerten und verständlichen Prüfhinweisen verbinden. **Risiko:** etablierte regelbasierte Analytik und lokale Installation sind nicht exklusiv; Datenpunktkosten, Tagging, Wartung und KI-Kosten in TCO aufnehmen. Pilot: gleiche Messreihen und Fehlerfälle, Datenqualität, Fehlalarmquote und Zeit bis zur nachvollziehbaren Antwort vergleichen. Kein belegter USP oder Preisvorteil.
+
+
+## 01.12.2026, abends – Heizungsdiagnostik / FDD
+
+**Clockworks Analytics** (neu im Vergleich, keine bestätigte Neueinführung): FDD-Plattform für Hochschulen, Gewerbe, Krankenhäuser und FM-Dienstleister; liest bestehende Gebäudeautomation, priorisiert Auffälligkeiten, liefert mögliche Ursachen und Handlungsempfehlungen. Laut Anbieter keine Änderung von Sollwerten oder Regelungssequenzen. Preis und Lizenzdetails nicht öffentlich bestätigt; IFC-/Revit-Viewer und Sprachbedienung nicht nachgewiesen. [Hersteller-FAQ](https://clockworksanalytics.com/clockworks-answers/) (Abruf 01.12.2026; keine unabhängige Validierung).
+
+**Autodesk Tandem:** IFC/Revit-Import, räumliche Heatmaps, historische Daten, Grenzwerte und Anlagenverfolgung; Free-Einstieg und kapazitätsbasierte Abos statt Nutzerlizenzen. Aktueller konkreter Preis nicht verifiziert, keine Preisänderung belegt. [Funktionen](https://www.autodesk.com/products/tandem/product-details), [Lizenzmodell](https://www.autodesk.com/products/Tandem/buy), Abruf 01.12.2026.
+
+**Nala-Abgleich:** [room-heating.js](../dashboard/backend/src/room-heating.js), Blob de7ff903a529a38ba3fb42bb3f9df8f851e33ee3, direkt gelesen: Prüfhinweis bei mindestens 1 K Sollwertdefizit, mindestens 120 Minuten und drei Messungen, maximal 0,3 K Anstieg innerhalb der betrachteten Folge; maximal 75 Minuten Messlücke bzw. Messwertalter. Gleicher Sollwert, reale aktive Sensoren, keine Demo-Räume; widersprechende Thermostate unterdrücken den Hinweis. Kein Nachweis einer tatsächlichen hydraulischen Ursache, Energieeinsparung oder produktiven Abnahme. Haupt-README dokumentiert IFC, SwiftUI, Gemini, ElevenLabs und private Home-Assistant-Anbindung; automatisierter Revit-Prozess und D21-Freigabe dort offen. Keine eigenen Laufzeittests.
+
+**Chance:** räumlich nachvollziehbarer Prüfhinweis mit Messwerten, Zeitstempeln und mobiler Bedienung für kleine Betreiber. **Risiko:** professionelle FDD bietet bereits Ursachenanalyse; Heatmaps und BIM+IoT sind ebenfalls nicht exklusiv. **Nächster Schritt:** D21-Fälle mit Fachpersonal klassifizieren, Fehlalarme und Erkennungsquote erfassen, alternative Ursachen (Fenster, Vorlauf, Ventil) prüfen. Kein belegter USP oder Preisvorteil.
+
+**GitHub:** Vorheriger [PR #305](../../pull/305) am 01.12.2026 um 10:01 UTC gemergt; neue Recherche auf separatem Branch ab main.
+
+
 ## 01.12.2026, morgens – Wärmevisualisierung und Heizungsdiagnostik
 
 Quellenabruf 01.12.2026; keine heutige Markteinführung oder Preisänderung belegt.
