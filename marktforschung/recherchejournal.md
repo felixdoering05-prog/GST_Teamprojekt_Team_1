@@ -379,3 +379,11 @@ Neue Rechercheläufe werden **oben** eingetragen.
 
 **Chance:** IFC-Raumkontext mit überprüfbaren Messwerten und verständlichen Prüfhinweisen verbinden. **Risiko:** etablierte regelbasierte Analytik und lokale Installation sind nicht exklusiv; Datenpunktkosten, Tagging, Wartung und KI-Kosten in TCO aufnehmen. Pilot: gleiche Messreihen und Fehlerfälle, Datenqualität, Fehlalarmquote und Zeit bis zur nachvollziehbaren Antwort vergleichen. Kein belegter USP oder Preisvorteil.
 
+## 05.12.2026 – openMAINT: Open-Source-CAFM und IFC
+
+Quellenabruf 05.12.2026. Neu im geprüften Vergleich, keine heutige Markteinführung oder Preisänderung belegt. openMAINT 2.4 (CMDBuild 4.2) bietet Anlagenregister, vorbeugende und korrektive Wartung, Kosten- und Energieverwaltung, IFC-3D-Viewer und konfigurierbare IFC-Synchronisation (u. a. aus Revit). Zielgruppen: Gebäudebetreiber, Hochschulen, öffentliche Einrichtungen, Industrie. Web-Kern unter AGPL kostenlos verfügbar; mobile App, Self-Service-Portal und bestimmte Integrationsconnectoren sind nicht Open Source, kommerzielle Subscription auf Anfrage. Eigenbetrieb erfordert laut Hersteller mindestens 4 Kerne, 16 GB RAM und 150 GB Speicher. Native KI-Sprache, Live-GA und konkrete Energieoptimierung nicht bestätigt.
+
+Quellen: [Module](https://www.openmaint.org/en/product/modules), [BIM](https://www.openmaint.org/en/product/modules/gis-bim-support), [Version](https://www.openmaint.org/en/download/latest-version), [Lizenz](https://www.openmaint.org/en/download/license), [Services](https://www.openmaint.org/en/services).
+
+**Nala-Abgleich:** [Statusbericht auf main](../docs/statusbericht-2026-12-04.md) (Datenstand 01.12., Blob 2647f8c337bacc31c15a487818133f4174b33551) dokumentiert IFC, Gemini/ElevenLabs, 171 lesend angebundene Vilisto-Thermostate, Wartung und Energie; automatische Revit-Server-Synchronisation offen. [PR #337](../../pull/337) am 05.12. offen, D21-AR-Validierung ausstehend. Keine eigenen Laufzeittests. **Chance:** mobiler IFC-Raum–Messwert–Sprachdialog als messbarer Bedienvorteil. **Risiko:** kostenloser CAFM-Kern und etablierte IFC-Synchronisation; Selbsthosting kein USP. Pilot: identischen IFC-Import, Modelländerung, Wartungsauftrag und Raumabfrage vergleichen; Einrichtungszeit und Vollkosten inklusive Support, KI und Mobilzugang erfassen. Exklusiver USP nicht belegt.
+
